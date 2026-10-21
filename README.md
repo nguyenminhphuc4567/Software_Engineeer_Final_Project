@@ -16,9 +16,9 @@ Member đặt lịch tập với Personal Trainer (PT).
 
 ## Công nghệ
 
-- Backend: Node.js + Express
-- Frontend: React (tạo bằng Vite)	
-- Database: MySQL
+- Backend: Java Spring Boot (Spring Security, Data JPA)
+- Frontend: React/Vue SPA + component tái sử dụng
+- Database: PostgreSQL
 
 ## Cấu trúc thư mục
 
