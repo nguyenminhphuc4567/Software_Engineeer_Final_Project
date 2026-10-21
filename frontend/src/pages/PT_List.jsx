@@ -5,7 +5,7 @@ export const mockPTs = [
   {
     id: 1,
     name: 'Nguyễn Chí Nguyên',
-    avatar: 'https://images.unsplash.com/photo-1567013127542-490d757e51fc?w=200&h=200&fit=crop',
+    avatar: 'src/assets/pt1.png',
     rating: 4.9,
     reviewsCount: 128,
     experience: 6,

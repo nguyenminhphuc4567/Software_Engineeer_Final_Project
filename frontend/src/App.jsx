@@ -1,12 +1,12 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import NavigateBar from './NavigateBar' // Hoặc './components/NavigateBar' tùy cấu trúc
-import LoginPage from './LoginPage' // Hoặc './pages/LoginPage'
-import RegisterPage from './RegisterPage'
-import PlansPage from './PlansPage'
-import PT_List from './PT_List'
-import PT_Detail from './PT_Detail'
-import Three_Step_Booking from './Three_Step_Booking'
-import My_Booking from './My_Booking'
+import NavigateBar from './pages/NavigateBar' // Hoặc './components/NavigateBar' tùy cấu trúc
+import LoginPage from './pages/LoginPage' // Hoặc './pages/LoginPage'
+import RegisterPage from './pages/RegisterPage'
+import PlansPage from './pages/PlansPage'
+import PT_List from './pages/PT_List'
+import PT_Detail from './pages/PT_Detail'
+import Three_Step_Booking from './pages/Three_Step_Booking'
+import My_Booking from './pages/My_Booking'
 
 function App() {
   return (
