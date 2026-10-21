@@ -1,9 +1,18 @@
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import LoginPage from './pages/LoginPage'
+import RegisterPage from './pages/RegisterPage'
+import PlansPage from './pages/PlansPage'
+
 function App() {
   return (
-    <div>
-      <h1>Fitness Center</h1>
-      <p>Trang web đặt lịch với Personal Trainer</p>
-    </div>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Navigate to="/login" />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/plans" element={<PlansPage />} />
+      </Routes>
+    </BrowserRouter>
   )
 }
 
