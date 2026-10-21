@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import NavigateBar from './pages/NavigateBar' // Kiểm tra đúng đường dẫn file (hoặc './components/NavigateBar' nếu bạn để trong thư mục components)
+import NavigateBar from './NavigateBar' // Kiểm tra đúng đường dẫn file (hoặc './components/NavigateBar' nếu bạn để trong thư mục components)
 import LoginPage from './LoginPage' // hoặc './pages/LoginPage' tùy cấu trúc thư mục của bạn
 import RegisterPage from './RegisterPage'
 import PlansPage from './PlansPage'
