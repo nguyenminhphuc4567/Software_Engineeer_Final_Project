@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 
-function RegisterPage() {
+export default function RegisterPage() {
   const navigate = useNavigate()
   const [formData, setFormData] = useState({
     fullName: '',
@@ -14,7 +14,7 @@ function RegisterPage() {
   const [otp, setOtp] = useState('')
   const [otpError, setOtpError] = useState('')
 
-  // FR-01: Mật khẩu tối thiểu 8 ký tự, 1 số, 1 chữ hoa
+  // FR-01: Kiểm tra mật khẩu (>= 8 ký tự, 1 số, 1 chữ hoa)
   const isMinLength = formData.password.length >= 8
   const hasNumber = /\d/.test(formData.password)
   const hasUpper = /[A-Z]/.test(formData.password)
@@ -23,9 +23,13 @@ function RegisterPage() {
   const validate = () => {
     const errs = {}
     if (!formData.fullName.trim()) errs.fullName = 'Họ tên không được để trống'
-    if (!formData.phone.trim() || !/^\d{10,11}$/.test(formData.phone)) errs.phone = 'Số điện thoại gồm 10-11 chữ số'
-    if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) errs.email = 'Email không hợp lệ'
-    if (!isPasswordValid) errs.password = 'Mật khẩu chưa đáp ứng đủ yêu cầu an toàn'
+    if (!formData.phone.trim() || !/^\d{10,11}$/.test(formData.phone)) {
+      errs.phone = 'Số điện thoại gồm 10–11 chữ số'
+    }
+    if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      errs.email = 'Định dạng email chưa hợp lệ'
+    }
+    if (!isPasswordValid) errs.password = 'Mật khẩu chưa đáp ứng tiêu chuẩn an toàn (FR-01)'
     setErrors(errs)
     return Object.keys(errs).length === 0
   }
@@ -33,121 +37,154 @@ function RegisterPage() {
   const handleRegister = (e) => {
     e.preventDefault()
     if (!validate()) return
-    // Kích hoạt popup OTP theo FR-01
     setShowOtpModal(true)
   }
 
   const handleVerifyOtp = (e) => {
     e.preventDefault()
     if (otp === '123456' || otp.length === 6) {
-      alert('Đăng ký tài khoản thành công! Vui lòng đăng nhập.')
+      alert('Đăng ký tài khoản thành công! Bạn có thể đăng nhập ngay.')
       navigate('/login')
     } else {
-      setOtpError('Mã OTP không hợp lệ hoặc đã hết hạn (Mã mẫu: 123456)')
+      setOtpError('Mã OTP không đúng. Nhập mã mẫu: 123456')
     }
   }
 
   return (
-    <div className="auth-page">
-      <form className="auth-form" onSubmit={handleRegister}>
-        <h2>Tạo tài khoản mới</h2>
-        <p style={{ color: '#64748b', fontSize: '13px', margin: '0 0 12px 0' }}>
-          Đăng ký để trở thành hội viên và đặt lịch tập
-        </p>
-
-        <div className="form-group">
-          <label>Họ và tên <span className="required">*</span></label>
-          <input
-            type="text"
-            placeholder="Nguyễn Văn A"
-            value={formData.fullName}
-            onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-          />
-          {errors.fullName && <p className="error-text">{errors.fullName}</p>}
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl relative">
+        <div className="text-center mb-6">
+          <h1 className="text-2xl font-black text-white">Tạo tài khoản Hội viên</h1>
+          <p className="text-xs text-slate-400 mt-1">
+            Đăng ký để mua gói tập và bắt đầu lịch trình luyện tập cùng HLV
+          </p>
         </div>
 
-        <div className="form-group">
-          <label>Số điện thoại <span className="required">*</span></label>
-          <input
-            type="tel"
-            placeholder="0901234567"
-            value={formData.phone}
-            onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-          />
-          {errors.phone && <p className="error-text">{errors.phone}</p>}
-        </div>
-
-        <div className="form-group">
-          <label>Email <span className="required">*</span></label>
-          <input
-            type="email"
-            placeholder="name@example.com"
-            value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-          />
-          {errors.email && <p className="error-text">{errors.email}</p>}
-        </div>
-
-        <div className="form-group">
-          <label>Mật khẩu <span className="required">*</span></label>
-          <input
-            type="password"
-            placeholder="Tạo mật khẩu"
-            value={formData.password}
-            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-          />
-          <ul className="password-checklist">
-            <li className={isMinLength ? 'valid' : ''}>
-              {isMinLength ? '✓' : '•'} Tối thiểu 8 ký tự
-            </li>
-            <li className={hasNumber ? 'valid' : ''}>
-              {hasNumber ? '✓' : '•'} Chứa ít nhất 1 chữ số
-            </li>
-            <li className={hasUpper ? 'valid' : ''}>
-              {hasUpper ? '✓' : '•'} Chứa ít nhất 1 chữ hoa
-            </li>
-          </ul>
-        </div>
-
-        <button type="submit" className="btn-primary" style={{ marginTop: '12px' }}>
-          Tiếp tục (Gửi mã OTP)
-        </button>
-
-        <p style={{ textAlign: 'center', marginTop: '12px', fontSize: '13px' }}>
-          Đã có tài khoản? <Link to="/login" style={{ color: '#2e7d32', fontWeight: 600 }}>Đăng nhập</Link>
-        </p>
-      </form>
-
-      {/* Modal xác thực OTP theo FR-01 */}
-      {showOtpModal && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <h3>Xác thực OTP qua Email</h3>
-            <p style={{ color: '#64748b' }}>
-              Mã xác thực đã được gửi tới <strong>{formData.email}</strong>. Vui lòng nhập 6 chữ số:
-            </p>
+        <form onSubmit={handleRegister} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">
+              Họ và tên <span className="text-rose-400">*</span>
+            </label>
             <input
               type="text"
-              maxLength={6}
-              placeholder="123456"
-              style={{ fontSize: '20px', letterSpacing: '4px', textAlign: 'center', width: '100%', padding: '12px', border: '1px solid #ccc', borderRadius: '6px' }}
-              value={otp}
-              onChange={(e) => setOtp(e.target.value)}
+              placeholder="Nguyễn Văn A"
+              value={formData.fullName}
+              onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
             />
-            {otpError && <p className="error-text" style={{ textAlign: 'center', marginTop: '8px' }}>{otpError}</p>}
-            <div style={{ display: 'flex', gap: '10px', marginTop: '18px' }}>
-              <button type="button" className="btn-secondary" style={{ flex: 1 }} onClick={() => setShowOtpModal(false)}>
-                Hủy
-              </button>
-              <button type="button" className="btn-primary" style={{ flex: 1 }} onClick={handleVerifyOtp}>
-                Xác nhận
-              </button>
+            {errors.fullName && <p className="text-[11px] text-rose-400 mt-1">⚠️ {errors.fullName}</p>}
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">
+              Số điện thoại <span className="text-rose-400">*</span>
+            </label>
+            <input
+              type="tel"
+              placeholder="0901234567"
+              value={formData.phone}
+              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+            />
+            {errors.phone && <p className="text-[11px] text-rose-400 mt-1">⚠️ {errors.phone}</p>}
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">
+              Email xác thực <span className="text-rose-400">*</span>
+            </label>
+            <input
+              type="email"
+              placeholder="member@example.com"
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+            />
+            {errors.email && <p className="text-[11px] text-rose-400 mt-1">⚠️ {errors.email}</p>}
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">
+              Mật khẩu đăng nhập <span className="text-rose-400">*</span>
+            </label>
+            <input
+              type="password"
+              placeholder="Mật khẩu tối thiểu 8 ký tự"
+              value={formData.password}
+              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+            />
+
+            {/* Checklist bảo mật mật khẩu FR-01 */}
+            <div className="grid grid-cols-3 gap-1.5 mt-2 text-[10px]">
+              <div className={`p-1.5 rounded-lg border text-center font-medium ${isMinLength ? 'bg-emerald-950/50 border-emerald-800 text-emerald-400' : 'bg-slate-950 border-slate-800 text-slate-500'}`}>
+                {isMinLength ? '✓' : '•'} ≥ 8 ký tự
+              </div>
+              <div className={`p-1.5 rounded-lg border text-center font-medium ${hasNumber ? 'bg-emerald-950/50 border-emerald-800 text-emerald-400' : 'bg-slate-950 border-slate-800 text-slate-500'}`}>
+                {hasNumber ? '✓' : '•'} Ít nhất 1 số
+              </div>
+              <div className={`p-1.5 rounded-lg border text-center font-medium ${hasUpper ? 'bg-emerald-950/50 border-emerald-800 text-emerald-400' : 'bg-slate-950 border-slate-800 text-slate-500'}`}>
+                {hasUpper ? '✓' : '•'} 1 chữ hoa
+              </div>
+            </div>
+            {errors.password && <p className="text-[11px] text-rose-400 mt-1">⚠️ {errors.password}</p>}
+          </div>
+
+          <button
+            type="submit"
+            className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 transition mt-2"
+          >
+            Tiếp tục: Nhận mã OTP →
+          </button>
+        </form>
+
+        <p className="text-center text-xs text-slate-500 mt-6">
+          Đã có tài khoản?{' '}
+          <Link to="/login" className="text-emerald-400 hover:text-emerald-300 font-semibold">
+            Đăng nhập
+          </Link>
+        </p>
+
+        {/* Modal OTP FR-01 */}
+        {showOtpModal && (
+          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl">
+              <h3 className="text-base font-bold text-white">Xác thực OTP qua Email</h3>
+              <p className="text-xs text-slate-400 mt-1 mb-4">
+                Hệ thống đã gửi mã đến <strong>{formData.email}</strong>. Vui lòng nhập 6 chữ số:
+              </p>
+
+              <input
+                type="text"
+                maxLength={6}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                placeholder="123456"
+                className="w-full text-center tracking-[8px] text-lg font-mono font-bold py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-emerald-400 focus:outline-none focus:border-emerald-500 mb-2"
+              />
+
+              {otpError && <p className="text-[11px] text-rose-400 mb-3">⚠️ {otpError}</p>}
+
+              <div className="flex gap-2.5 mt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowOtpModal(false)}
+                  className="flex-1 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold hover:bg-slate-700"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={handleVerifyOtp}
+                  className="flex-1 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold hover:bg-emerald-400"
+                >
+                  Xác nhận ✓
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }
-
-export default RegisterPage
