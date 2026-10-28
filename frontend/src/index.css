@@ -1,71 +1,81 @@
-:root {
-  --primary: #2e7d32;
-  --primary-hover: #1b5e20;
-  --bg-color: #f8fafc;
-  --card-bg: #ffffff;
-  --text-main: #1e293b;
-  --text-muted: #64748b;
-  --border-color: #e2e8f0;
-  --accent-blue: #0284c7;
-  --slot-available: #22c55e;
-  --slot-my-booking: #eab308;
-  --slot-busy: #ef4444;
-}
-
-body {
-  margin: 0;
-  font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 14px;
-  background: var(--bg-color);
-  color: var(--text-main);
-  line-height: 1.5;
-}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
 
 * {
   box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-/* Navbar */
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: #0b0f19;
+  color: #f1f5f9;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ==================== 1. THANH ĐIỀU HƯỚNG (NAVIGATEBAR.JSX) ==================== */
 .navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background-color: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #1e293b;
+  padding: 12px 28px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #ffffff;
-  padding: 12px 32px;
-  border-bottom: 1px solid var(--border-color);
-  position: sticky;
-  top: 0;
-  z-index: 50;
+  gap: 16px;
 }
 
 .nav-brand {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--primary);
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffffff;
   text-decoration: none;
   display: flex;
   align-items: center;
   gap: 8px;
+  letter-spacing: -0.5px;
+}
+.nav-brand span {
+  background: linear-gradient(135deg, #10b981, #34d399);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .nav-links {
   display: flex;
-  gap: 20px;
   align-items: center;
+  gap: 6px;
+  background: #090d16;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid #1e293b;
 }
 
 .nav-links a {
+  color: #94a3b8;
   text-decoration: none;
-  color: var(--text-muted);
-  font-weight: 500;
-  padding: 6px 12px;
-  border-radius: 6px;
-  transition: all 0.2s;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
 }
 
-.nav-links a.active, .nav-links a:hover {
-  color: var(--primary);
-  background: #f0fdf4;
+.nav-links a:hover {
+  color: #ffffff;
+  background: rgba(30, 41, 59, 0.6);
+}
+
+.nav-links a.active {
+  background: #10b981;
+  color: #041f17;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
 }
 
 .nav-user {
@@ -75,281 +85,219 @@ body {
 }
 
 .nav-session-badge {
-  background: #ecfdf5;
-  color: #065f46;
-  border: 1px solid #a7f3d0;
-  padding: 4px 10px;
-  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  padding: 6px 14px;
+  border-radius: 20px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
+}
+.nav-session-badge strong {
+  font-weight: 800;
+  color: #10b981;
 }
 
 .btn-logout {
-  background: transparent;
-  border: 1px solid #cbd5e1;
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.3);
   padding: 6px 14px;
-  border-radius: 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
-  font-size: 13px;
-  color: var(--text-muted);
+  transition: all 0.2s;
 }
-.btn-logout:hover { background: #f1f5f9; color: #dc2626; border-color: #fca5a5; }
+.btn-logout:hover {
+  background: rgba(239, 68, 68, 0.25);
+  color: #ffffff;
+}
 
-/* Container */
+/* ==================== 2. KHUNG TRANG & HEADER CHUNG ==================== */
 .page-container {
-  max-width: 1100px;
-  margin: 28px auto;
-  padding: 0 16px;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 36px 20px 80px 20px;
 }
 
 .page-header {
-  margin-bottom: 24px;
+  margin-bottom: 28px;
 }
-
 .page-header h2 {
-  font-size: 24px;
-  font-weight: 700;
-  margin: 0 0 6px 0;
+  font-size: 26px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.5px;
+  margin-bottom: 6px;
 }
-
 .page-header p {
-  color: var(--text-muted);
-  margin: 0;
-}
-
-/* Auth Page */
-.auth-page {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: calc(100vh - 65px);
-  padding: 24px;
-}
-
-.auth-form {
-  background: var(--card-bg);
-  padding: 36px;
-  width: 100%;
-  max-width: 420px;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.auth-form h2 {
-  margin: 0 0 8px 0;
-  font-size: 22px;
-  font-weight: 700;
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.form-group label {
-  font-weight: 600;
   font-size: 13px;
-}
-
-.form-group input, .form-group select, .form-group textarea {
-  padding: 10px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  font-size: 14px;
-  outline: none;
-}
-.form-group input:focus, .form-group textarea:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.15);
-}
-
-.password-checklist {
-  list-style: none;
-  padding: 0;
-  margin: 4px 0 0 0;
-  font-size: 12px;
-}
-
-.password-checklist li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   color: #94a3b8;
 }
 
-.password-checklist li.valid {
-  color: #16a34a;
-}
-
-.btn-primary {
-  background: var(--primary);
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  padding: 10px 16px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-.btn-primary:hover { background: var(--primary-hover); }
-
-.btn-secondary {
-  background: #f1f5f9;
-  color: var(--text-main);
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  padding: 10px 16px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.btn-secondary:hover { background: #e2e8f0; }
-
-.required { color: #dc2626; }
-.error-text { color: #dc2626; font-size: 12px; margin: 2px 0 0 0; }
-
-/* Dashboard Membership Banner */
+/* ==================== 3. TRANG GÓI TẬP (PLANSPAGE.JSX) ==================== */
 .membership-banner {
-  background: linear-gradient(135deg, #1e293b, #0f172a);
-  color: white;
-  padding: 24px;
-  border-radius: 12px;
-  margin-bottom: 28px;
+  background: linear-gradient(135deg, #0f172a 0%, #14233c 100%);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  box-shadow: 0 10px 30px -10px rgba(16, 185, 129, 0.15);
+  border-radius: 18px;
+  padding: 24px 28px;
+  margin-bottom: 36px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  box-shadow: 0 4px 15px rgba(15, 23, 42, 0.2);
+  flex-wrap: wrap;
+  gap: 20px;
 }
 
 .badge {
   display: inline-block;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: 6px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   text-transform: uppercase;
 }
-.badge-active { background: #22c55e; color: #fff; }
-.badge-expired { background: #ef4444; color: #fff; }
-.badge-cancelled { background: #64748b; color: #fff; }
+.badge-active {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.badge-expired {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+.badge-cancelled {
+  background: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+}
 
 .progress-bar-container {
-  width: 100%;
-  background: #334155;
-  border-radius: 999px;
+  width: 240px;
   height: 8px;
-  margin-top: 10px;
+  background: #1e293b;
+  border-radius: 99px;
   overflow: hidden;
+  margin-top: 10px;
 }
-
 .progress-bar-fill {
-  background: #22c55e;
   height: 100%;
-  transition: width 0.3s;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  border-radius: 99px;
+  transition: width 0.4s ease;
 }
 
-/* Plans Grid */
+/* Lưới thẻ Gói tập */
 .plans-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
   gap: 24px;
 }
 
 .plan-card {
-  background: var(--card-bg);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 28px;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 20px;
+  padding: 26px;
   display: flex;
   flex-direction: column;
-  transition: transform 0.2s, box-shadow 0.2s;
+  justify-content: space-between;
+  transition: all 0.25s ease;
+  position: relative;
 }
 .plan-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08);
+  border-color: #334155;
 }
 .plan-card.featured {
-  border: 2px solid var(--primary);
-  position: relative;
+  border-color: #10b981;
+  box-shadow: 0 10px 30px -10px rgba(16, 185, 129, 0.25);
 }
 
 .plan-price {
   font-size: 26px;
   font-weight: 800;
-  color: var(--primary);
-  margin: 12px 0;
+  color: #ffffff;
+  margin: 12px 0 18px 0;
+}
+.plan-price small {
+  font-size: 13px;
+  font-weight: 500;
+  color: #94a3b8;
 }
 
 .plan-perks {
   list-style: none;
   padding: 0;
-  margin: 16px 0 24px 0;
+  margin: 0 0 24px 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  font-size: 13px;
+  color: #cbd5e1;
 }
-.plan-perks li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-muted);
+.plan-perks li::before {
+  content: '✓';
+  color: #10b981;
+  font-weight: 800;
+  margin-right: 8px;
 }
 
-/* PT Cards Grid */
+/* ==================== 4. DANH SÁCH HUẤN LUYỆN VIÊN (PT_LIST.JSX) ==================== */
 .pt-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 24px;
 }
 
 .pt-card {
-  background: var(--card-bg);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 20px;
   overflow: hidden;
-  transition: transform 0.2s, box-shadow 0.2s;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: all 0.25s ease;
 }
 .pt-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+  transform: translateY(-4px);
+  border-color: #334155;
 }
 
 .pt-card-header {
   padding: 20px;
-  text-align: center;
 }
 
 .pt-avatar {
-  width: 90px;
-  height: 90px;
-  border-radius: 50%;
+  width: 100%;
+  height: 200px;
   object-fit: cover;
-  border: 3px solid #ecfdf5;
-  margin-bottom: 12px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+  border: 1px solid #1e293b;
 }
 
 .pt-rating {
-  color: #f59e0b;
+  color: #fbbf24;
   font-weight: 700;
   font-size: 13px;
+  margin-bottom: 6px;
 }
 
 .tag-list {
   display: flex;
-  flex-wrap: wrap;
   gap: 6px;
-  justify-content: center;
+  flex-wrap: wrap;
   margin: 10px 0;
 }
-
 .tag {
-  background: #f1f5f9;
-  color: #475569;
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.25);
   padding: 3px 8px;
   border-radius: 6px;
   font-size: 11px;
@@ -357,155 +305,304 @@ body {
 }
 
 .pt-card-footer {
-  padding: 12px 16px;
-  background: #fafafa;
-  border-top: 1px solid var(--border-color);
+  padding: 16px 20px;
+  background: #090d16;
+  border-top: 1px solid #1e293b;
   display: flex;
-  gap: 8px;
+  gap: 10px;
 }
 
-/* 3-Step Wizard */
+/* ==================== 5. TIẾN TRÌNH 3 BƯỚC ĐẶT LỊCH (THREE_STEP_BOOKING.JSX) ==================== */
 .wizard-progress {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 32px;
-  position: relative;
+  align-items: center;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 16px;
+  padding: 14px 20px;
+  margin-bottom: 28px;
 }
 
 .wizard-step {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  flex: 1;
-  position: relative;
-  font-weight: 600;
+  gap: 10px;
+  color: #64748b;
   font-size: 13px;
-  color: #94a3b8;
+  font-weight: 600;
+}
+.wizard-step.active {
+  color: #ffffff;
+}
+.wizard-step.completed {
+  color: #34d399;
 }
 
 .step-circle {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: #e2e8f0;
-  color: #64748b;
+  background: #1e293b;
+  color: #94a3b8;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 6px;
   font-weight: 700;
+  font-size: 13px;
 }
-
 .wizard-step.active .step-circle {
-  background: var(--primary);
-  color: #fff;
+  background: #10b981;
+  color: #041f17;
 }
 .wizard-step.completed .step-circle {
-  background: #16a34a;
-  color: #fff;
-}
-.wizard-step.active, .wizard-step.completed {
-  color: var(--text-main);
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 1px solid #10b981;
 }
 
-/* Slot Matrix FR-14 */
-.slot-legend {
-  display: flex;
-  gap: 16px;
-  margin: 16px 0;
-  font-size: 12px;
-}
-.legend-item { display: flex; align-items: center; gap: 6px; }
-.legend-color { width: 14px; height: 14px; border-radius: 4px; }
-
+/* Lưới chọn Slot tập 30 phút (FR-14, FR-17) */
 .slots-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   gap: 10px;
-  margin: 16px 0;
+  margin: 16px 0 24px 0;
 }
 
 .slot-btn {
+  background: #090d16;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #34d399;
   padding: 12px 8px;
-  border-radius: 8px;
-  border: 1px solid transparent;
+  border-radius: 12px;
+  font-size: 12px;
   font-weight: 600;
-  font-size: 13px;
   cursor: pointer;
+  transition: all 0.2s;
   text-align: center;
 }
-
-.slot-available {
-  background: #dcfce7;
-  color: #15803d;
-  border-color: #86efac;
+.slot-btn:hover:not(:disabled) {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.15);
 }
-.slot-available:hover {
-  background: #bbf7d0;
+.slot-btn.selected {
+  background: #10b981 !important;
+  color: #041f17 !important;
+  font-weight: 700;
+  border-color: #10b981 !important;
 }
-.slot-available.selected {
-  outline: 3px solid #15803d;
-  background: #15803d;
-  color: #fff;
+.slot-btn.slot-busy {
+  border-color: rgba(239, 68, 68, 0.3) !important;
+  color: #ef4444 !important;
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: transparent !important;
 }
-
-.slot-my-booking {
-  background: #fef9c3;
-  color: #a16207;
-  border-color: #fde047;
+.slot-btn.slot-my-booking {
+  border-color: rgba(245, 158, 11, 0.4) !important;
+  color: #fbbf24 !important;
+  background: rgba(245, 158, 11, 0.1) !important;
   cursor: not-allowed;
 }
 
-.slot-busy {
-  background: #fee2e2;
-  color: #b91c1c;
-  border-color: #fca5a5;
-  cursor: not-allowed;
-  opacity: 0.7;
+.slot-legend {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 12px;
+  font-size: 12px;
 }
-
-/* Modal Popup */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.5);
+.legend-item {
   display: flex;
   align-items: center;
-  justify-content: center;
-  z-index: 100;
-  padding: 16px;
+  gap: 6px;
+}
+.legend-color {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
 }
 
-.modal-content {
-  background: #fff;
-  border-radius: 12px;
-  padding: 28px;
-  width: 100%;
-  max-width: 480px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
-}
-
-/* Tabs */
+/* ==================== 6. TABS & NÚT BẤM (BUTTONS) ==================== */
 .tabs {
   display: flex;
-  gap: 8px;
-  border-bottom: 2px solid var(--border-color);
+  gap: 6px;
+  background: #0f172a;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid #1e293b;
   margin-bottom: 20px;
+  width: fit-content;
 }
 
 .tab-btn {
   background: transparent;
   border: none;
-  padding: 10px 16px;
-  font-size: 14px;
+  color: #94a3b8;
+  padding: 8px 18px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--text-muted);
+  border-radius: 9px;
   cursor: pointer;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -2px;
+  transition: all 0.2s;
+}
+.tab-btn:hover {
+  color: #ffffff;
+}
+.tab-btn.active {
+  background: #10b981;
+  color: #041f17;
+  font-weight: 700;
 }
 
-.tab-btn.active {
-  color: var(--primary);
-  border-bottom-color: var(--primary);
+.btn-primary {
+  background: #10b981;
+  color: #041f17;
+  font-weight: 700;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 12px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.btn-primary:hover {
+  background: #34d399;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+}
+
+.btn-secondary {
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  padding: 10px 18px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.btn-secondary:hover {
+  background: #334155;
+  color: #ffffff;
+}
+
+/* ==================== 7. FORM & AUTH (LOGIN / REGISTER) ==================== */
+.auth-page {
+  min-height: 80vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.auth-form {
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 24px;
+  padding: 36px;
+  max-width: 420px;
+  width: 100%;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+.auth-form h2 {
+  font-size: 22px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 6px;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+.form-group label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+  margin-bottom: 6px;
+}
+.required {
+  color: #f87171;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="tel"],
+input[type="date"],
+select,
+textarea {
+  width: 100%;
+  background: #090d16;
+  border: 1px solid #1e293b;
+  color: #ffffff;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: #10b981;
+}
+
+.password-checklist {
+  list-style: none;
+  padding: 0;
+  margin-top: 8px;
+  font-size: 11px;
+  color: #64748b;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.password-checklist li.valid {
+  color: #34d399;
+}
+
+.error-text {
+  color: #f87171;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+/* ==================== 8. POPUP MODALS ==================== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 7, 13, 0.85);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 999;
+}
+
+.modal-content {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 20px;
+  padding: 28px;
+  max-width: 440px;
+  width: 100%;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+.modal-content h3 {
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 8px;
+}
+.modal-content p {
+  font-size: 13px;
+  color: #94a3b8;
+  margin-bottom: 20px;
 }
