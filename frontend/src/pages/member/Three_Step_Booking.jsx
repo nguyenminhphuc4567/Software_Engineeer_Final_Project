@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { mockPTs } from './PT_List'
+import { mockPTs } from '../../data/mockPTs'
 
 function Three_Step_Booking() {
   const location = useLocation()

@@ -1,5 +1,5 @@
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { mockPTs } from './PT_List'
+import { mockPTs } from '../../data/mockPTs'
 
 export default function PTDetail() {
   const { id } = useParams()

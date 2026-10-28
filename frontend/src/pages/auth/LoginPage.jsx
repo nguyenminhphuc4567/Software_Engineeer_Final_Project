@@ -35,12 +35,16 @@ export default function LoginPage() {
     // Mô phỏng kiểm tra đăng nhập & token 7 ngày (FR-02, NFR-14)
     if (password.length >= 6) {
       setError('')
+      // Dữ liệu giả: đoán role từ email. Khi có backend, role sẽ do server trả về
+      const id = identifier.trim().toLowerCase()
+      const role = id.startsWith('pt.') ? 'PT' : id.startsWith('admin@') ? 'STAFF' : 'MEMBER'
       localStorage.setItem('token', 'fake-jwt-token-7-days')
+      localStorage.setItem('role', role)
       if (rememberMe) {
         localStorage.setItem('remember', 'true')
       }
       setToastSuccess('Đăng nhập thành công! Đang chuyển hướng...')
-      setTimeout(() => navigate('/plans'), 600)
+      setTimeout(() => navigate(role === 'PT' ? '/PT/bookings' : '/plans'), 600)
     } else {
       setError('Email/SĐT hoặc mật khẩu không chính xác')
     }
