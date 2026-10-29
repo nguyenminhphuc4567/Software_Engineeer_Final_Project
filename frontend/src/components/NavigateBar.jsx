@@ -22,6 +22,7 @@ function NavigateBar() {
           { to: '/pts', label: 'Danh sách HLV (PTs)' },
           { to: '/booking', label: 'Đặt lịch PT' },
           { to: '/my-bookings', label: 'Lịch tập của tôi' },
+          { to: '/member-dashboard', label:'Trang cá nhân'}
         ]
   const home = role === 'PT' ? '/pt/bookings' : '/plans'
 

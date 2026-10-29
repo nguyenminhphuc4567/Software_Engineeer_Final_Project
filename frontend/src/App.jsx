@@ -13,6 +13,8 @@ import PTDetail from './pages/member/PT_Detail'
 import ThreeStepBooking from './pages/member/Three_Step_Booking'
 import MyBooking from './pages/member/My_Booking'
 import TrainingPackList from './pages/member/Training_Pack_List'
+import MemberDashboard from './pages/member/MemberDashboard' 
+
 
 // PT
 import PTBookings from './pages/pt/PT_Bookings'
@@ -46,6 +48,8 @@ export default function App() {
             <Route path="/booking" element={<ThreeStepBooking />} />
             <Route path="/my-bookings" element={<MyBooking />} />
             <Route path="/packs" element={<TrainingPackList />} />
+            <Route path="/member-dashboard" element={<MemberDashboard />} />
+
 
             {/* PT */}
             <Route path="/pt/bookings" element={<PTBookings />} />

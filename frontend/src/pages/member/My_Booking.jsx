@@ -1,180 +1,240 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useAppData, CURRENT_MEMBER, CANCEL_LIMIT_HOURS } from '../../context/AppDataContext'
-import { fmtDate } from '../../utils/datetime'
+import { useEffect, useMemo, useState } from 'react'
+import '../../styles/fithub-improvements.css'
+
+const STORAGE_KEY = 'fithub.bookings.v2'
+const SEED_BOOKINGS = [
+  {
+    id: 'BK-20261030-101',
+    ptName: 'Nguyễn Chí Nguyên',
+    date: '2026-10-30',
+    time: '09:00 - 09:30',
+    status: 'CONFIRMED',
+    note: 'Tập trung cải thiện sức bền và kỹ thuật.',
+  },
+  {
+    id: 'BK-20261031-089',
+    ptName: 'Lê Hoàng Yến',
+    date: '2026-10-31',
+    time: '14:00 - 14:30',
+    status: 'PENDING',
+    note: 'Buổi tập giãn cơ và vận động linh hoạt.',
+  },
+  {
+    id: 'BK-20261020-012',
+    ptName: 'Nguyễn Chí Nguyên',
+    date: '2026-10-20',
+    time: '08:30 - 09:00',
+    status: 'COMPLETED',
+    note: 'Đã hoàn thành buổi tập.',
+  },
+]
 
 const STATUS = {
-  PENDING: { label: 'Chờ HLV xác nhận', cls: 'bg-amber-500/20 text-amber-400 border-amber-500/30' },
-  CONFIRMED: { label: 'Đã xác nhận', cls: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' },
-  COMPLETED: { label: 'Đã hoàn thành', cls: 'bg-blue-500/20 text-blue-400 border-blue-500/30' },
-  CANCELLED: { label: 'Đã hủy', cls: 'bg-slate-500/20 text-slate-300 border-slate-500/30' },
-  REJECTED: { label: 'HLV từ chối', cls: 'bg-rose-500/20 text-rose-400 border-rose-500/30' },
+  PENDING: { label: 'Chờ xác nhận', className: 'fb-status--pending' },
+  CONFIRMED: { label: 'Đã xác nhận', className: 'fb-status--confirmed' },
+  COMPLETED: { label: 'Hoàn thành', className: 'fb-status--completed' },
+  CANCELLED: { label: 'Đã hủy', className: 'fb-status--cancelled' },
+}
+const TABS = [
+  { id: 'upcoming', label: 'Sắp tới' },
+  { id: 'completed', label: 'Đã hoàn thành' },
+  { id: 'cancelled', label: 'Đã hủy' },
+]
+
+function readBookings() {
+  const saved = window.localStorage.getItem(STORAGE_KEY)
+  if (!saved) return SEED_BOOKINGS
+  const parsed = JSON.parse(saved)
+  if (!Array.isArray(parsed)) throw new Error('Dữ liệu lịch tập không đúng định dạng.')
+  return parsed
 }
 
-const tabOf = (b) =>
-  b.status === 'PENDING' || b.status === 'CONFIRMED'
-    ? 'UPCOMING'
-    : b.status === 'COMPLETED'
-    ? 'COMPLETED'
-    : 'CANCELLED' // CANCELLED và REJECTED nằm chung tab "Đã hủy"
+function formatDate(value) {
+  if (!value) return 'Chưa có ngày'
+  return new Intl.DateTimeFormat('vi-VN', {
+    weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric',
+  }).format(new Date(`${value}T00:00:00`))
+}
 
-export default function MyBooking() {
-  const { bookings, cancelBooking, getCancelInfo } = useAppData()
-  const [tab, setTab] = useState('UPCOMING')
-  const [search, setSearch] = useState('')
-  const [target, setTarget] = useState(null) // booking đang xác nhận hủy
-  const [toast, setToast] = useState(null)
+function addThirtyMinutes(time) {
+  const [hours, minutes] = time.split(':').map(Number)
+  const total = hours * 60 + minutes + 30
+  return `${String(Math.floor((total % 1440) / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
 
-  const showToast = (type, text) => {
-    setToast({ type, text })
-    setTimeout(() => setToast(null), 3000)
+function isRefundable(booking) {
+  const start = new Date(`${booking.date}T${booking.time.slice(0, 5)}:00`)
+  return Number.isFinite(start.getTime()) && start.getTime() - Date.now() >= 2 * 60 * 60 * 1000
+}
+
+function StatusBadge({ status }) {
+  const item = STATUS[status] || STATUS.PENDING
+  return <span className={`fb-status ${item.className}`}><span aria-hidden="true">●</span>{item.label}</span>
+}
+
+export default function My_Booking() {
+  const [bookings, setBookings] = useState([])
+  const [activeTab, setActiveTab] = useState('upcoming')
+  const [query, setQuery] = useState('')
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState(null)
+  const [dialog, setDialog] = useState(null)
+  const [newDate, setNewDate] = useState('')
+  const [newTime, setNewTime] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+
+  useEffect(() => {
+    try {
+      setBookings(readBookings())
+      setError('')
+    } catch {
+      setBookings(SEED_BOOKINGS)
+      setError('Không đọc được lịch đã lưu trên thiết bị. Đang hiển thị dữ liệu mẫu.')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  const counts = useMemo(() => ({
+    upcoming: bookings.filter((b) => ['PENDING', 'CONFIRMED'].includes(b.status)).length,
+    completed: bookings.filter((b) => b.status === 'COMPLETED').length,
+    cancelled: bookings.filter((b) => b.status === 'CANCELLED').length,
+  }), [bookings])
+
+  const visibleBookings = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase('vi')
+    return bookings
+      .filter((booking) => {
+        const tabMatch = activeTab === 'upcoming'
+          ? ['PENDING', 'CONFIRMED'].includes(booking.status)
+          : activeTab === 'completed'
+            ? booking.status === 'COMPLETED'
+            : booking.status === 'CANCELLED'
+        return tabMatch && (!normalized || `${booking.ptName} ${booking.id}`.toLocaleLowerCase('vi').includes(normalized))
+      })
+      .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
+  }, [activeTab, bookings, query])
+
+  const persist = (next) => {
+    setBookings(next)
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+      setError('')
+    } catch {
+      setError('Không thể lưu thay đổi vào trình duyệt. Hãy kiểm tra dung lượng hoặc quyền lưu trữ.')
+    }
   }
 
-  const mine = bookings.filter((b) => b.memberId === CURRENT_MEMBER.id)
-  const count = (t) => mine.filter((b) => tabOf(b) === t).length
-
-  const list = mine
-    .filter((b) => tabOf(b) === tab && b.ptName.toLowerCase().includes(search.toLowerCase()))
-    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
-  if (tab !== 'UPCOMING') list.reverse()
-
-  const handleCancel = () => {
-    const res = cancelBooking(target.id)
-    setTarget(null)
-    if (!res.ok) showToast('error', res.message)
-    else showToast('success', res.refunded ? 'Hủy lịch thành công. Đã hoàn lại 1 lượt PT.' : 'Hủy lịch thành công. Lượt PT không được hoàn lại.')
+  const cancelBooking = () => {
+    if (!dialog || isSaving) return
+    setIsSaving(true)
+    const refundable = isRefundable(dialog)
+    const next = bookings.map((booking) => booking.id === dialog.id
+      ? { ...booking, status: 'CANCELLED', cancelledAt: new Date().toISOString(), refundedSession: refundable }
+      : booking)
+    persist(next)
+    setDialog(null)
+    setIsSaving(false)
+    setNotice({ type: 'success', text: refundable
+      ? 'Đã hủy lịch. Buổi tập được hoàn lại theo quy định hủy trước ít nhất 2 giờ.'
+      : 'Đã hủy lịch. Buổi tập không được hoàn vì thời điểm hủy còn dưới 2 giờ.' })
   }
 
-  const info = target ? getCancelInfo(target) : null
+  const rescheduleBooking = (event) => {
+    event.preventDefault()
+    if (!dialog || !newDate || !newTime || isSaving) return
+    const start = new Date(`${newDate}T${newTime}:00`)
+    if (!Number.isFinite(start.getTime()) || start <= new Date()) {
+      setNotice({ type: 'error', text: 'Vui lòng chọn ngày và giờ trong tương lai.' })
+      return
+    }
+    setIsSaving(true)
+    const next = bookings.map((booking) => booking.id === dialog.id
+      ? { ...booking, date: newDate, time: `${newTime} - ${addThirtyMinutes(newTime)}`, status: 'PENDING' }
+      : booking)
+    persist(next)
+    setDialog(null)
+    setNewDate('')
+    setNewTime('')
+    setIsSaving(false)
+    setNotice({ type: 'success', text: 'Đã gửi yêu cầu đổi lịch. Lịch mới đang chờ PT xác nhận.' })
+  }
+
+  const clearNotice = () => setNotice(null)
 
   return (
-    <div className="page-container">
-      <div className="page-header">
-        <h2>Lịch tập của tôi</h2>
-        <p>Theo dõi trạng thái xác nhận của HLV và hủy lịch theo quy định.</p>
-      </div>
-
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-        <div className="tabs" style={{ marginBottom: 0 }}>
-          <button className={`tab-btn ${tab === 'UPCOMING' ? 'active' : ''}`} onClick={() => setTab('UPCOMING')}>
-            Sắp tới ({count('UPCOMING')})
-          </button>
-          <button className={`tab-btn ${tab === 'COMPLETED' ? 'active' : ''}`} onClick={() => setTab('COMPLETED')}>
-            Đã hoàn thành ({count('COMPLETED')})
-          </button>
-          <button className={`tab-btn ${tab === 'CANCELLED' ? 'active' : ''}`} onClick={() => setTab('CANCELLED')}>
-            Đã hủy ({count('CANCELLED')})
-          </button>
-        </div>
-        <input
-          type="text"
-          placeholder="🔍 Lọc theo tên HLV..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={{ maxWidth: '280px' }}
-        />
-      </div>
-
-      {list.length === 0 ? (
-        <div className="text-center py-16 bg-slate-900/50 rounded-2xl border border-slate-800 text-slate-400">
-          <p>Không có lịch tập nào trong mục này.</p>
-          {tab === 'UPCOMING' && (
-            <Link to="/booking" className="btn-primary no-underline mt-4">Đặt lịch ngay</Link>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {list.map((b) => {
-            const canCancel = getCancelInfo(b).canCancel
-            return (
-              <div
-                key={b.id}
-                className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
-              >
-                <div className="flex items-center gap-4">
-                  <img src={b.ptAvatar} alt={b.ptName} className="w-16 h-16 rounded-xl object-cover flex-shrink-0" />
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs font-mono text-slate-400">{b.id}</span>
-                      <span className={`px-3 py-1 text-xs font-semibold rounded-full border ${STATUS[b.status].cls}`}>
-                        {STATUS[b.status].label}
-                      </span>
-                    </div>
-                    <h3 className="text-lg font-bold text-white">HLV {b.ptName}</h3>
-                    <div className="text-sm text-slate-300 flex flex-wrap gap-x-4">
-                      <span>📅 <strong>{fmtDate(b.date)}</strong></span>
-                      <span>⏰ <strong className="text-emerald-400">{b.start} - {b.end}</strong></span>
-                    </div>
-                    {b.note && <p className="text-xs text-slate-400 italic">Ghi chú của bạn: "{b.note}"</p>}
-                    {b.message && <p className="text-xs text-emerald-400">Lời nhắn từ HLV: "{b.message}"</p>}
-                    {b.status === 'REJECTED' && (
-                      <p className="text-xs text-rose-400">Lý do từ chối: {b.rejectReason}. Lượt PT đã được hoàn lại.</p>
-                    )}
-                    {b.status === 'CANCELLED' && (
-                      <p className="text-xs text-slate-400">{b.refunded ? 'Đã hoàn lại 1 lượt PT.' : 'Hủy sát giờ nên không hoàn lượt.'}</p>
-                    )}
-                  </div>
-                </div>
-
-                {tab === 'UPCOMING' && (
-                  <button
-                    onClick={() => setTarget(b)}
-                    disabled={!canCancel}
-                    title={canCancel ? '' : 'Không thể tự hủy lúc này, vui lòng liên hệ Staff'}
-                    className="px-4 py-2 text-sm font-medium text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 rounded-xl transition disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    Hủy lịch
-                  </button>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Pop-up xác nhận hủy kèm chính sách hoàn lượt (FR-22) */}
-      {target && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <h3>Hủy lịch {target.id}?</h3>
-            <p>
-              HLV {target.ptName} - {fmtDate(target.date)}, {target.start} - {target.end}
-            </p>
-            <div
-              className={`p-3 rounded-xl text-xs mb-5 border ${
-                info.refund
-                  ? 'bg-emerald-950/60 border-emerald-800 text-emerald-300'
-                  : 'bg-amber-950/60 border-amber-800 text-amber-300'
-              }`}
-            >
-              {info.refund
-                ? `Bạn hủy trước giờ tập từ ${CANCEL_LIMIT_HOURS} tiếng nên sẽ được hoàn lại 1 lượt PT.`
-                : `Còn dưới ${CANCEL_LIMIT_HOURS} tiếng nữa là đến giờ tập. Hủy lúc này sẽ KHÔNG được hoàn lại lượt PT.`}
-            </div>
-            <div className="flex gap-3 justify-end">
-              <button className="btn-secondary" onClick={() => setTarget(null)}>Giữ lại lịch</button>
-              <button
-                onClick={handleCancel}
-                className="px-5 py-2 text-sm font-semibold bg-rose-500 hover:bg-rose-400 text-white rounded-xl transition"
-              >
-                Xác nhận hủy
-              </button>
-            </div>
+    <main className="fb-page">
+      <div className="fb-shell">
+        <header className="fb-page-header">
+          <div>
+            <p className="fb-eyebrow">MEMBER AREA <span>•</span> BOOKING</p>
+            <h1>Lịch tập của tôi</h1>
+            <p className="fb-subtitle">Theo dõi lịch hẹn và quản lý các buổi tập với huấn luyện viên.</p>
           </div>
-        </div>
-      )}
+          <div className="fb-header-mark" aria-hidden="true">✦</div>
+        </header>
 
-      {toast && (
-        <div
-          className={`fixed top-20 right-6 z-[1000] px-4 py-3 rounded-xl border text-sm shadow-xl ${
-            toast.type === 'success'
-              ? 'bg-emerald-950 border-emerald-700 text-emerald-300'
-              : 'bg-rose-950 border-rose-700 text-rose-300'
-          }`}
-        >
-          {toast.type === 'success' ? '✓' : '⚠️'} {toast.text}
-        </div>
-      )}
-    </div>
+        {notice && <div className={`fb-alert fb-alert--${notice.type}`} role="status">
+          <span>{notice.text}</span><button type="button" aria-label="Đóng thông báo" onClick={clearNotice}>×</button>
+        </div>}
+        {error && <div className="fb-alert fb-alert--error" role="alert"><span>{error}</span><button type="button" onClick={() => { setError(''); setIsLoading(true); try { setBookings(readBookings()) } catch { setBookings(SEED_BOOKINGS); setError('Không đọc được lịch tập đã lưu.') } finally { setIsLoading(false) } }}>Thử lại</button></div>}
+
+        <section className="fb-booking-toolbar" aria-label="Lọc lịch tập">
+          <div className="fb-tabs" role="tablist" aria-label="Trạng thái lịch tập">
+            {TABS.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id}
+              className={`fb-tab ${activeTab === tab.id ? 'is-active' : ''}`} onClick={() => setActiveTab(tab.id)}>
+              {tab.label}<span className="fb-tab-count">{counts[tab.id]}</span>
+            </button>)}
+          </div>
+          <label className="fb-search"><span aria-hidden="true">⌕</span><span className="fb-sr-only">Tìm PT hoặc mã lịch</span>
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo tên HLV hoặc mã lịch" />
+          </label>
+        </section>
+
+        <section className="fb-booking-list" aria-live="polite">
+          {isLoading ? <div className="fb-state"><span className="fb-spinner" /><h2>Đang tải lịch tập</h2><p>Vui lòng chờ trong giây lát.</p></div>
+            : visibleBookings.length === 0 ? <div className="fb-state"><div className="fb-empty-icon" aria-hidden="true">▦</div>
+              <h2>{query ? 'Không tìm thấy kết quả' : 'Chưa có lịch tập ở đây'}</h2>
+              <p>{query ? 'Thử tên huấn luyện viên hoặc mã booking khác.' : 'Các lịch hẹn sẽ xuất hiện tại đây sau khi bạn đặt buổi tập.'}</p>
+            </div>
+              : visibleBookings.map((booking) => <article className="fb-booking-card" key={booking.id}>
+                <div className="fb-date-tile"><span>{new Intl.DateTimeFormat('vi-VN', { month: 'short' }).format(new Date(`${booking.date}T00:00:00`))}</span><strong>{new Date(`${booking.date}T00:00:00`).getDate()}</strong><span>{booking.time.slice(0, 5)}</span></div>
+                <div className="fb-booking-content">
+                  <div className="fb-card-top"><span className="fb-booking-id">{booking.id}</span><StatusBadge status={booking.status} /></div>
+                  <h2>HLV {booking.ptName}</h2>
+                  <div className="fb-booking-meta"><span>◷ {formatDate(booking.date)}</span><span>◷ {booking.time}</span></div>
+                  {booking.note && <p className="fb-booking-note">{booking.note}</p>}
+                </div>
+                {activeTab === 'upcoming' && <div className="fb-card-actions">
+                  <button className="fb-button fb-button--secondary" type="button" onClick={() => { setDialog({ ...booking, kind: 'reschedule' }); setNewDate(booking.date); setNewTime(booking.time.slice(0, 5)) }}>Đổi lịch</button>
+                  <button className="fb-button fb-button--danger" type="button" onClick={() => setDialog({ ...booking, kind: 'cancel' })}>Hủy lịch</button>
+                </div>}
+              </article>)}
+        </section>
+        <p className="fb-policy-note">Quy tắc demo: hủy trước giờ tập tối thiểu 2 giờ được hoàn lượt. Việc xử lý thực tế cần được xác nhận từ máy chủ.</p>
+      </div>
+
+      {dialog && <div className="fb-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !isSaving) setDialog(null) }}>
+        <section className="fb-modal" role="dialog" aria-modal="true" aria-labelledby="fb-dialog-title">
+          <button className="fb-modal-close" type="button" aria-label="Đóng" onClick={() => setDialog(null)}>×</button>
+          {dialog.kind === 'cancel' ? <>
+            <p className="fb-eyebrow">XÁC NHẬN HỦY</p><h2 id="fb-dialog-title">Hủy buổi tập này?</h2>
+            <p className="fb-modal-copy">{dialog.ptName} · {formatDate(dialog.date)} · {dialog.time}</p>
+            <div className={`fb-refund-box ${isRefundable(dialog) ? 'is-refund' : 'is-no-refund'}`}>
+              {isRefundable(dialog) ? 'Bạn hủy trước ít nhất 2 giờ. Buổi tập sẽ được hoàn lại theo quy tắc demo.' : 'Thời điểm hủy còn dưới 2 giờ. Buổi tập sẽ không được hoàn theo quy tắc demo.'}
+            </div>
+            <div className="fb-modal-actions"><button className="fb-button fb-button--secondary" type="button" onClick={() => setDialog(null)}>Giữ lịch</button><button className="fb-button fb-button--danger-solid" type="button" disabled={isSaving} onClick={cancelBooking}>{isSaving ? 'Đang xử lý…' : 'Xác nhận hủy'}</button></div>
+          </> : <>
+            <p className="fb-eyebrow">YÊU CẦU ĐỔI LỊCH</p><h2 id="fb-dialog-title">Chọn ngày và giờ mới</h2><p className="fb-modal-copy">Lịch với {dialog.ptName} sẽ chuyển sang trạng thái chờ PT xác nhận.</p>
+            <form className="fb-form" onSubmit={rescheduleBooking}>
+              <label>Ngày mới<input type="date" required min={new Date().toISOString().slice(0, 10)} value={newDate} onChange={(event) => setNewDate(event.target.value)} /></label>
+              <label>Giờ bắt đầu<input type="time" required value={newTime} onChange={(event) => setNewTime(event.target.value)} /></label>
+              <div className="fb-modal-actions"><button className="fb-button fb-button--secondary" type="button" onClick={() => setDialog(null)}>Để sau</button><button className="fb-button fb-button--primary" type="submit" disabled={isSaving}>{isSaving ? 'Đang gửi…' : 'Gửi yêu cầu'}</button></div>
+            </form>
+          </>}
+        </section>
+      </div>}
+    </main>
   )
 }
