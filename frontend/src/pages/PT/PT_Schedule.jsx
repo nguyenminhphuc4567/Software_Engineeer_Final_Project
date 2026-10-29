@@ -1,38 +1,8 @@
 import { Fragment, useState } from 'react'
+import { useAppData, CURRENT_PT_ID } from '../../context/AppDataContext'
+import { TIMES, pad, toDateStr, addDays, getMonday, isPast, fmtDate } from '../../utils/datetime'
 
-const pad = (n) => String(n).padStart(2, '0')
-const fmt = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const addDays = (d, n) => {
-  const x = new Date(d)
-  x.setDate(x.getDate() + n)
-  return x
-}
-const getMonday = (d) => {
-  const x = new Date(d)
-  x.setDate(x.getDate() - ((x.getDay() || 7) - 1))
-  x.setHours(0, 0, 0, 0)
-  return x
-}
 const DAY_NAMES = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
-
-// Khung giờ 30 phút từ 08:00 đến 18:00 (FR-17)
-const TIMES = []
-for (let h = 8; h < 18; h++) for (const m of ['00', '30']) TIMES.push(`${pad(h)}:${m}`)
-
-// Mặc định: T2-T6 mở, nghỉ trưa 12:00-14:00 và cuối tuần khóa
-const defaultStatus = (date, time) => {
-  const dow = new Date(`${date}T00:00:00`).getDay() // 0 = CN, 6 = T7
-  if (dow === 0 || dow === 6) return 'BLOCKED'
-  const hour = Number(time.slice(0, 2))
-  return hour >= 12 && hour < 14 ? 'BLOCKED' : 'OPEN'
-}
-
-// Dữ liệu giả: các slot đã có Member đặt (khớp với trang Yêu cầu booking)
-const initialOverrides = {
-  '2026-10-30_09:00': 'BOOKED',
-  '2026-10-30_14:00': 'BOOKED',
-  '2026-10-29_10:00': 'BOOKED',
-}
 
 const CELL = {
   OPEN: { label: 'Trống', cls: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25' },
@@ -41,64 +11,73 @@ const CELL = {
 }
 
 export default function PTSchedule() {
+  const { getSlotStatus, findActiveBooking, saveSchedule } = useAppData()
   const [weekStart, setWeekStart] = useState(getMonday(new Date()))
-  const [overrides, setOverrides] = useState(initialOverrides)
-  const [dirty, setDirty] = useState(false)
+  const [draft, setDraft] = useState({}) // thay đổi chưa lưu: { 'YYYY-MM-DD_HH:MM': 'OPEN' | 'BLOCKED' }
   const [warning, setWarning] = useState('')
   const [toast, setToast] = useState('')
 
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
-  const todayStr = fmt(new Date())
+  const todayStr = toDateStr(new Date())
+  const dirty = Object.keys(draft).length > 0
 
-  const getStatus = (date, time) => overrides[`${date}_${time}`] ?? defaultStatus(date, time)
-  const isPast = (date, time) => new Date(`${date}T${time}:00`) < new Date()
-
-  const showToast = (text) => {
-    setToast(text)
-    setTimeout(() => setToast(''), 3000)
+  const statusOf = (date, time) => {
+    const base = getSlotStatus(CURRENT_PT_ID, date, time)
+    if (base === 'BOOKED') return 'BOOKED'
+    return draft[`${date}_${time}`] ?? base
   }
 
   const toggleSlot = (date, time) => {
-    const status = getStatus(date, time)
-    if (status === 'BOOKED') {
-      // UC-15 AF-1: không cho khóa slot đã có Member đặt
+    const current = statusOf(date, time)
+    if (current === 'BOOKED') {
+      // UC-15 AF-1
       setWarning(
-        `Khung giờ ${time} ngày ${date.split('-').reverse().slice(0, 2).join('/')} đã có Member đặt lịch. ` +
-          'Bạn cần liên hệ Admin/Staff để hỗ trợ hủy/đổi lịch trước khi đóng slot.'
+        `Khung giờ ${time} ngày ${fmtDate(date)} đã có Member đặt lịch. Bạn cần liên hệ Admin/Staff để hỗ trợ hủy/đổi lịch trước khi đóng slot.`
       )
       return
     }
     setWarning('')
-    setDirty(true)
-    setOverrides((prev) => ({ ...prev, [`${date}_${time}`]: status === 'OPEN' ? 'BLOCKED' : 'OPEN' }))
+    const target = current === 'OPEN' ? 'BLOCKED' : 'OPEN'
+    const base = getSlotStatus(CURRENT_PT_ID, date, time)
+    setDraft((prev) => {
+      const next = { ...prev }
+      if (target === base) delete next[`${date}_${time}`]
+      else next[`${date}_${time}`] = target
+      return next
+    })
   }
 
-  // Đặt trạng thái cho cả ngày (bỏ qua slot đã qua và slot đã có người đặt)
+  // Mở hết / nghỉ cả ngày (bỏ qua slot đã qua và slot đã có người đặt)
   const setWholeDay = (date, target) => {
-    const next = {}
-    let skippedBooked = false
-    TIMES.forEach((t) => {
-      const status = getStatus(date, t)
-      if (isPast(date, t)) return
-      if (status === 'BOOKED') {
-        skippedBooked = true
-        return
-      }
-      next[`${date}_${t}`] = target
+    const hasBooked = TIMES.some((t) => !isPast(date, t) && getSlotStatus(CURRENT_PT_ID, date, t) === 'BOOKED')
+    setDraft((prev) => {
+      const next = { ...prev }
+      TIMES.forEach((t) => {
+        if (isPast(date, t)) return
+        const base = getSlotStatus(CURRENT_PT_ID, date, t)
+        if (base === 'BOOKED') return
+        if (target === base) delete next[`${date}_${t}`]
+        else next[`${date}_${t}`] = target
+      })
+      return next
     })
-    setOverrides((prev) => ({ ...prev, ...next }))
-    setDirty(true)
     setWarning(
-      skippedBooked
+      hasBooked
         ? 'Một số khung giờ đã có Member đặt nên được giữ nguyên. Hãy liên hệ Staff để xử lý các lịch này.'
         : ''
     )
   }
 
   const handleSave = () => {
-    // TODO: gọi API PUT /pt/schedule khi có backend
-    setDirty(false)
-    showToast('Cập nhật lịch làm việc thành công')
+    const res = saveSchedule(draft)
+    if (!res.ok) {
+      setWarning(res.message)
+      return
+    }
+    setDraft({})
+    setWarning('')
+    setToast('Cập nhật lịch làm việc thành công')
+    setTimeout(() => setToast(''), 3000)
   }
 
   const rangeLabel = `${pad(days[0].getDate())}/${pad(days[0].getMonth() + 1)} - ${pad(days[6].getDate())}/${pad(
@@ -112,7 +91,6 @@ export default function PTSchedule() {
         <p>Bấm vào từng khung giờ để mở (Trống) hoặc khóa (Bận). Nhớ bấm "Lưu lịch làm việc" khi xong.</p>
       </div>
 
-      {/* Thanh công cụ: chuyển tuần + lưu */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2">
           <button className="btn-secondary" onClick={() => setWeekStart(addDays(weekStart, -7))}>← Tuần trước</button>
@@ -120,12 +98,15 @@ export default function PTSchedule() {
           <button className="btn-secondary" onClick={() => setWeekStart(addDays(weekStart, 7))}>Tuần sau →</button>
           <span className="ml-2 text-sm font-semibold text-white">{rangeLabel}</span>
         </div>
-        <button className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed" disabled={!dirty} onClick={handleSave}>
+        <button
+          className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed"
+          disabled={!dirty}
+          onClick={handleSave}
+        >
           Lưu lịch làm việc
         </button>
       </div>
 
-      {/* Chú giải (FR-14: không chỉ dựa vào màu, có kèm chữ) */}
       <div className="slot-legend">
         <div className="legend-item"><div className="legend-color" style={{ background: '#22c55e' }}></div><span>Trống</span></div>
         <div className="legend-item"><div className="legend-color" style={{ background: '#eab308' }}></div><span>Đã có Member đặt</span></div>
@@ -139,13 +120,10 @@ export default function PTSchedule() {
       )}
 
       <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900 p-3">
-        <div
-          className="grid gap-1.5 min-w-[780px]"
-          style={{ gridTemplateColumns: '56px repeat(7, minmax(92px, 1fr))' }}
-        >
+        <div className="grid gap-1.5 min-w-[780px]" style={{ gridTemplateColumns: '56px repeat(7, minmax(92px, 1fr))' }}>
           <div />
           {days.map((d, i) => {
-            const date = fmt(d)
+            const date = toDateStr(d)
             return (
               <div
                 key={date}
@@ -180,17 +158,16 @@ export default function PTSchedule() {
             <Fragment key={t}>
               <div className="text-[11px] text-slate-400 flex items-center justify-end pr-1">{t}</div>
               {days.map((d) => {
-                const date = fmt(d)
-                const status = getStatus(date, t)
-                const past = isPast(date, t)
+                const date = toDateStr(d)
+                const status = statusOf(date, t)
+                const booking = status === 'BOOKED' ? findActiveBooking(CURRENT_PT_ID, date, t) : null
                 return (
                   <button
                     key={date + t}
-                    disabled={past}
+                    disabled={isPast(date, t)}
                     onClick={() => toggleSlot(date, t)}
-                    className={`h-8 rounded-lg border text-[10px] font-semibold transition ${CELL[status].cls} ${
-                      past ? 'opacity-30 !cursor-not-allowed' : ''
-                    }`}
+                    title={booking ? `Member: ${booking.memberName}` : ''}
+                    className={`h-8 rounded-lg border text-[10px] font-semibold transition disabled:opacity-30 disabled:cursor-not-allowed ${CELL[status].cls}`}
                   >
                     {CELL[status].label}
                   </button>

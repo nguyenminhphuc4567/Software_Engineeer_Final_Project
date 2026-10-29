@@ -1,251 +1,180 @@
-import React, { useState } from 'react';
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useAppData, CURRENT_MEMBER, CANCEL_LIMIT_HOURS } from '../../context/AppDataContext'
+import { fmtDate } from '../../utils/datetime'
 
-// Dữ liệu mẫu kiểm thử
-const initialBookings = [
-  {
-    id: "BK-20261028-101",
-    ptName: "Nguyễn Chí Nguyên",
-    ptAvatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80",
-    date: "2026-10-28",
-    time: "09:00 - 09:30",
-    status: "APPROVED", // APPROVED, PENDING, COMPLETED, CANCELLED
-    notes: "Tập trung siết cơ bụng và ngực",
-    canReschedule: true,
-  },
-  {
-    id: "BK-20261029-089",
-    ptName: "Lê Hoàng Yến",
-    ptAvatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=300&auto=format&fit=crop&q=80",
-    date: "2026-10-29",
-    time: "14:00 - 14:30",
-    status: "PENDING",
-    notes: "Giãn cơ cổ vai gáy",
-    canReschedule: true,
-  },
-  {
-    id: "BK-20261020-012",
-    ptName: "Nguyễn Chí Nguyên",
-    ptAvatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80",
-    date: "2026-10-20",
-    time: "08:30 - 09:00",
-    status: "COMPLETED",
-    notes: "Hoàn thành bài Cardio cường độ cao",
-    canReschedule: false,
+const STATUS = {
+  PENDING: { label: 'Chờ HLV xác nhận', cls: 'bg-amber-500/20 text-amber-400 border-amber-500/30' },
+  CONFIRMED: { label: 'Đã xác nhận', cls: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' },
+  COMPLETED: { label: 'Đã hoàn thành', cls: 'bg-blue-500/20 text-blue-400 border-blue-500/30' },
+  CANCELLED: { label: 'Đã hủy', cls: 'bg-slate-500/20 text-slate-300 border-slate-500/30' },
+  REJECTED: { label: 'HLV từ chối', cls: 'bg-rose-500/20 text-rose-400 border-rose-500/30' },
+}
+
+const tabOf = (b) =>
+  b.status === 'PENDING' || b.status === 'CONFIRMED'
+    ? 'UPCOMING'
+    : b.status === 'COMPLETED'
+    ? 'COMPLETED'
+    : 'CANCELLED' // CANCELLED và REJECTED nằm chung tab "Đã hủy"
+
+export default function MyBooking() {
+  const { bookings, cancelBooking, getCancelInfo } = useAppData()
+  const [tab, setTab] = useState('UPCOMING')
+  const [search, setSearch] = useState('')
+  const [target, setTarget] = useState(null) // booking đang xác nhận hủy
+  const [toast, setToast] = useState(null)
+
+  const showToast = (type, text) => {
+    setToast({ type, text })
+    setTimeout(() => setToast(null), 3000)
   }
-];
 
-export default function My_Booking() {
-  const [bookings, setBookings] = useState(initialBookings);
-  const [activeTab, setActiveTab] = useState('UPCOMING'); // UPCOMING, COMPLETED, CANCELLED
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedBooking, setSelectedBooking] = useState(null);
-  const [newTime, setNewTime] = useState('');
+  const mine = bookings.filter((b) => b.memberId === CURRENT_MEMBER.id)
+  const count = (t) => mine.filter((b) => tabOf(b) === t).length
 
-  // Lọc theo tab
-  const filteredBookings = bookings.filter(b => {
-    const matchSearch = b.ptName.toLowerCase().includes(searchTerm.toLowerCase());
-    if (!matchSearch) return false;
+  const list = mine
+    .filter((b) => tabOf(b) === tab && b.ptName.toLowerCase().includes(search.toLowerCase()))
+    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
+  if (tab !== 'UPCOMING') list.reverse()
 
-    if (activeTab === 'UPCOMING') return b.status === 'APPROVED' || b.status === 'PENDING';
-    if (activeTab === 'COMPLETED') return b.status === 'COMPLETED';
-    if (activeTab === 'CANCELLED') return b.status === 'CANCELLED';
-    return true;
-  });
+  const handleCancel = () => {
+    const res = cancelBooking(target.id)
+    setTarget(null)
+    if (!res.ok) showToast('error', res.message)
+    else showToast('success', res.refunded ? 'Hủy lịch thành công. Đã hoàn lại 1 lượt PT.' : 'Hủy lịch thành công. Lượt PT không được hoàn lại.')
+  }
 
-  // Hủy lịch theo quy định hoàn lượt (BR-14: hủy trước giờ tập được hoàn lượt)
-  const handleCancelBooking = (id) => {
-    if (window.confirm("Bạn có chắc chắn muốn hủy lịch tập này? Buổi tập sẽ được hoàn lại vào gói của bạn.")) {
-      setBookings(prev => prev.map(b => b.id === id ? { ...b, status: 'CANCELLED' } : b));
-    }
-  };
-
-  // Đổi giờ tập
-  const handleReschedule = (e) => {
-    e.preventDefault();
-    if (!newTime) return;
-    setBookings(prev => prev.map(b => b.id === selectedBooking.id ? { ...b, time: newTime, status: 'PENDING' } : b));
-    setSelectedBooking(null);
-    setNewTime('');
-    alert("Đã gửi yêu cầu đổi giờ tập sang khung giờ mới!");
-  };
-
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case 'APPROVED':
-        return <span className="px-3 py-1 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Đã duyệt</span>;
-      case 'PENDING':
-        return <span className="px-3 py-1 text-xs font-semibold rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">Chờ duyệt</span>;
-      case 'COMPLETED':
-        return <span className="px-3 py-1 text-xs font-semibold rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">Đã hoàn thành</span>;
-      case 'CANCELLED':
-        return <span className="px-3 py-1 text-xs font-semibold rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30">Đã hủy</span>;
-      default:
-        return null;
-    }
-  };
+  const info = target ? getCancelInfo(target) : null
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 py-10 px-4 sm:px-6 lg:px-8 font-sans">
-      <div className="max-w-5xl mx-auto space-y-8">
-        
-        {/* Tiêu đề & Giới thiệu */}
-        <div className="border-b border-slate-800 pb-6">
-          <h1 className="text-3xl font-extrabold tracking-tight text-white">Lịch tập của tôi (My Bookings)</h1>
-          <p className="mt-2 text-sm text-slate-400">
-            Quản lý lịch hẹn, theo dõi trạng thái phê duyệt của HLV và thực hiện đổi/hủy lịch theo quy định.
-          </p>
+    <div className="page-container">
+      <div className="page-header">
+        <h2>Lịch tập của tôi</h2>
+        <p>Theo dõi trạng thái xác nhận của HLV và hủy lịch theo quy định.</p>
+      </div>
+
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+        <div className="tabs" style={{ marginBottom: 0 }}>
+          <button className={`tab-btn ${tab === 'UPCOMING' ? 'active' : ''}`} onClick={() => setTab('UPCOMING')}>
+            Sắp tới ({count('UPCOMING')})
+          </button>
+          <button className={`tab-btn ${tab === 'COMPLETED' ? 'active' : ''}`} onClick={() => setTab('COMPLETED')}>
+            Đã hoàn thành ({count('COMPLETED')})
+          </button>
+          <button className={`tab-btn ${tab === 'CANCELLED' ? 'active' : ''}`} onClick={() => setTab('CANCELLED')}>
+            Đã hủy ({count('CANCELLED')})
+          </button>
         </div>
+        <input
+          type="text"
+          placeholder="🔍 Lọc theo tên HLV..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={{ maxWidth: '280px' }}
+        />
+      </div>
 
-        {/* Thanh tìm kiếm & Tabs trạng thái */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-2 bg-slate-900 p-1 rounded-xl border border-slate-800">
-            <button
-              onClick={() => setActiveTab('UPCOMING')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition-all ${
-                activeTab === 'UPCOMING'
-                  ? 'bg-emerald-500 text-slate-950 shadow-md font-semibold'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
-              }`}
-            >
-              Sắp tới ({bookings.filter(b => b.status === 'APPROVED' || b.status === 'PENDING').length})
-            </button>
-            <button
-              onClick={() => setActiveTab('COMPLETED')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition-all ${
-                activeTab === 'COMPLETED'
-                  ? 'bg-emerald-500 text-slate-950 shadow-md font-semibold'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
-              }`}
-            >
-              Đã hoàn thành ({bookings.filter(b => b.status === 'COMPLETED').length})
-            </button>
-            <button
-              onClick={() => setActiveTab('CANCELLED')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition-all ${
-                activeTab === 'CANCELLED'
-                  ? 'bg-emerald-500 text-slate-950 shadow-md font-semibold'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
-              }`}
-            >
-              Đã hủy ({bookings.filter(b => b.status === 'CANCELLED').length})
-            </button>
-          </div>
-
-          <div className="w-full sm:w-72">
-            <input
-              type="text"
-              placeholder="🔍 Lọc theo tên HLV..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
-            />
-          </div>
+      {list.length === 0 ? (
+        <div className="text-center py-16 bg-slate-900/50 rounded-2xl border border-slate-800 text-slate-400">
+          <p>Không có lịch tập nào trong mục này.</p>
+          {tab === 'UPCOMING' && (
+            <Link to="/booking" className="btn-primary no-underline mt-4">Đặt lịch ngay</Link>
+          )}
         </div>
-
-        {/* Danh sách thẻ lịch tập */}
-        {filteredBookings.length === 0 ? (
-          <div className="text-center py-16 bg-slate-900/50 rounded-2xl border border-slate-800">
-            <p className="text-slate-400 text-base">Không tìm thấy lịch tập nào phù hợp.</p>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {filteredBookings.map((item) => (
-              <div 
-                key={item.id} 
-                className="bg-slate-900/90 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 transition shadow-sm hover:shadow-md"
+      ) : (
+        <div className="space-y-4">
+          {list.map((b) => {
+            const canCancel = getCancelInfo(b).canCancel
+            return (
+              <div
+                key={b.id}
+                className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
-                {/* Thông tin HLV & Buổi tập */}
                 <div className="flex items-center gap-4">
-                  <img
-                    src={item.ptAvatar}
-                    alt={item.ptName}
-                    className="w-16 h-16 rounded-xl object-cover border border-slate-700 flex-shrink-0"
-                  />
+                  <img src={b.ptAvatar} alt={b.ptName} className="w-16 h-16 rounded-xl object-cover flex-shrink-0" />
                   <div className="space-y-1">
                     <div className="flex items-center gap-3">
-                      <span className="text-xs font-mono text-slate-400">{item.id}</span>
-                      {getStatusBadge(item.status)}
+                      <span className="text-xs font-mono text-slate-400">{b.id}</span>
+                      <span className={`px-3 py-1 text-xs font-semibold rounded-full border ${STATUS[b.status].cls}`}>
+                        {STATUS[b.status].label}
+                      </span>
                     </div>
-                    <h3 className="text-lg font-bold text-white">HLV {item.ptName}</h3>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-300">
-                      <span>📅 Ngày: <strong>{item.date}</strong></span>
-                      <span>⏰ Khung giờ: <strong className="text-emerald-400">{item.time}</strong></span>
+                    <h3 className="text-lg font-bold text-white">HLV {b.ptName}</h3>
+                    <div className="text-sm text-slate-300 flex flex-wrap gap-x-4">
+                      <span>📅 <strong>{fmtDate(b.date)}</strong></span>
+                      <span>⏰ <strong className="text-emerald-400">{b.start} - {b.end}</strong></span>
                     </div>
-                    {item.notes && (
-                      <p className="text-xs text-slate-400 italic">Ghi chú: "{item.notes}"</p>
+                    {b.note && <p className="text-xs text-slate-400 italic">Ghi chú của bạn: "{b.note}"</p>}
+                    {b.message && <p className="text-xs text-emerald-400">Lời nhắn từ HLV: "{b.message}"</p>}
+                    {b.status === 'REJECTED' && (
+                      <p className="text-xs text-rose-400">Lý do từ chối: {b.rejectReason}. Lượt PT đã được hoàn lại.</p>
+                    )}
+                    {b.status === 'CANCELLED' && (
+                      <p className="text-xs text-slate-400">{b.refunded ? 'Đã hoàn lại 1 lượt PT.' : 'Hủy sát giờ nên không hoàn lượt.'}</p>
                     )}
                   </div>
                 </div>
 
-                {/* Các nút hành động */}
-                {activeTab === 'UPCOMING' && (
-                  <div className="flex items-center gap-3 w-full md:w-auto justify-end border-t md:border-t-0 pt-4 md:pt-0 border-slate-800">
-                    <button
-                      onClick={() => setSelectedBooking(item)}
-                      className="px-4 py-2 text-sm font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition"
-                    >
-                      Đổi giờ tập
-                    </button>
-                    <button
-                      onClick={() => handleCancelBooking(item.id)}
-                      className="px-4 py-2 text-sm font-medium text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 rounded-xl transition"
-                    >
-                      Hủy lịch
-                    </button>
-                  </div>
+                {tab === 'UPCOMING' && (
+                  <button
+                    onClick={() => setTarget(b)}
+                    disabled={!canCancel}
+                    title={canCancel ? '' : 'Không thể tự hủy lúc này, vui lòng liên hệ Staff'}
+                    className="px-4 py-2 text-sm font-medium text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 rounded-xl transition disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Hủy lịch
+                  </button>
                 )}
               </div>
-            ))}
-          </div>
-        )}
+            )
+          })}
+        </div>
+      )}
 
-        {/* Modal đổi giờ tập */}
-        {selectedBooking && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-5">
-              <h3 className="text-xl font-bold text-white">Đổi lịch tập với {selectedBooking.ptName}</h3>
-              <p className="text-sm text-slate-400">
-                Lịch hiện tại: <span className="text-emerald-400 font-semibold">{selectedBooking.date} ({selectedBooking.time})</span>
-              </p>
-
-              <form onSubmit={handleReschedule} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-2">Chọn khung giờ mới khả dụng</label>
-                  <select
-                    value={newTime}
-                    onChange={(e) => setNewTime(e.target.value)}
-                    required
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="">-- Chọn khung giờ --</option>
-                    <option value="10:00 - 10:30">10:00 - 10:30</option>
-                    <option value="15:00 - 15:30">15:00 - 15:30</option>
-                    <option value="17:00 - 17:30">17:00 - 17:30</option>
-                    <option value="19:00 - 19:30">19:00 - 19:30</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedBooking(null)}
-                    className="px-4 py-2 text-sm text-slate-400 hover:text-white"
-                  >
-                    Hủy bỏ
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-2 text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl transition"
-                  >
-                    Xác nhận đổi
-                  </button>
-                </div>
-              </form>
+      {/* Pop-up xác nhận hủy kèm chính sách hoàn lượt (FR-22) */}
+      {target && (
+        <div className="modal-overlay">
+          <div className="modal-content">
+            <h3>Hủy lịch {target.id}?</h3>
+            <p>
+              HLV {target.ptName} - {fmtDate(target.date)}, {target.start} - {target.end}
+            </p>
+            <div
+              className={`p-3 rounded-xl text-xs mb-5 border ${
+                info.refund
+                  ? 'bg-emerald-950/60 border-emerald-800 text-emerald-300'
+                  : 'bg-amber-950/60 border-amber-800 text-amber-300'
+              }`}
+            >
+              {info.refund
+                ? `Bạn hủy trước giờ tập từ ${CANCEL_LIMIT_HOURS} tiếng nên sẽ được hoàn lại 1 lượt PT.`
+                : `Còn dưới ${CANCEL_LIMIT_HOURS} tiếng nữa là đến giờ tập. Hủy lúc này sẽ KHÔNG được hoàn lại lượt PT.`}
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button className="btn-secondary" onClick={() => setTarget(null)}>Giữ lại lịch</button>
+              <button
+                onClick={handleCancel}
+                className="px-5 py-2 text-sm font-semibold bg-rose-500 hover:bg-rose-400 text-white rounded-xl transition"
+              >
+                Xác nhận hủy
+              </button>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-      </div>
+      {toast && (
+        <div
+          className={`fixed top-20 right-6 z-[1000] px-4 py-3 rounded-xl border text-sm shadow-xl ${
+            toast.type === 'success'
+              ? 'bg-emerald-950 border-emerald-700 text-emerald-300'
+              : 'bg-rose-950 border-rose-700 text-rose-300'
+          }`}
+        >
+          {toast.type === 'success' ? '✓' : '⚠️'} {toast.text}
+        </div>
+      )}
     </div>
-  );
+  )
 }
