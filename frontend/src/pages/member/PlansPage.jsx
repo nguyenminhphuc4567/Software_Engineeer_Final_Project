@@ -1,3 +1,5 @@
+import { useAppData } from '../../context/AppDataContext'
+import { fmtDate, daysBetween, toDateStr } from '../../utils/datetime'
 import { useState } from 'react'
 
 const initialPlans = [
@@ -37,14 +39,16 @@ function PlansPage() {
   const [filterDuration, setFilterDuration] = useState('ALL')
 
   // Gói tập hiện tại của Member (FR-08, FR-09)
-  const currentMembership = {
-    planName: 'Gói Tiêu Chuẩn (Pro)',
-    status: 'ACTIVE', // ACTIVE, EXPIRED, CANCELLED
-    startDate: '01/10/2026',
-    endDate: '31/12/2026',
-    daysRemaining: 71,
-    remainingSessions: 8,
-    totalSessions: 10,
+    const { membership } = useAppData()
+    const todayStr = toDateStr(new Date())
+    const currentMembership = {
+      planName: membership.planName,
+      status: membership.endDate < todayStr ? 'EXPIRED' : membership.status, // ACTIVE, EXPIRED, CANCELLED
+      startDate: fmtDate(membership.startDate),
+      endDate: fmtDate(membership.endDate),
+      daysRemaining: Math.max(0, daysBetween(todayStr, membership.endDate)),
+      remainingSessions: membership.remainingSessions,
+      totalSessions: membership.totalSessions,
   }
 
   const filteredPlans = plans.filter((p) => {

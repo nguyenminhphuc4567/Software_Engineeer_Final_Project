@@ -1,220 +1,239 @@
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { mockPTs } from '../../data/mockPTs'
+import { useAppData } from '../../context/AppDataContext'
+import { TIMES, toDateStr, slotEnd, isPast, fmtDate } from '../../utils/datetime'
 
-function Three_Step_Booking() {
+export default function ThreeStepBooking() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { membership, getSlotStatus, memberHasBookingAt, createBooking } = useAppData()
 
-  const [step, setStep] = useState(1)
-  const [selectedPtId, setSelectedPtId] = useState(location.state?.selectedPtId || 1)
-  const [selectedDate, setSelectedDate] = useState('2026-10-22')
-  const [selectedSlot, setSelectedSlot] = useState(null)
+  const today = toDateStr(new Date())
+  const [step, setStep] = useState(location.state?.selectedPtId ? 2 : 1)
+  const [selectedPtId, setSelectedPtId] = useState(Number(location.state?.selectedPtId) || mockPTs[0].id)
+  const [selectedDate, setSelectedDate] = useState(today)
+  const [selectedTime, setSelectedTime] = useState(null)
   const [note, setNote] = useState('')
   const [policyAgreed, setPolicyAgreed] = useState(false)
-  const [bookingSuccess, setBookingSuccess] = useState(null)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState(null)
 
-  // Khung giờ 30 phút theo FR-17 với mã màu FR-14
-  // status: 'AVAILABLE' (Xanh), 'MY_BOOKING' (Vàng), 'BUSY' (Đỏ)
-  const slots = [
-    { time: '08:00 - 08:30', status: 'AVAILABLE' },
-    { time: '08:30 - 09:00', status: 'AVAILABLE' },
-    { time: '09:00 - 09:30', status: 'MY_BOOKING' },
-    { time: '09:30 - 10:00', status: 'BUSY' },
-    { time: '10:00 - 10:30', status: 'AVAILABLE' },
-    { time: '10:30 - 11:00', status: 'AVAILABLE' },
-    { time: '14:00 - 14:30', status: 'AVAILABLE' },
-    { time: '14:30 - 15:00', status: 'BUSY' },
-    { time: '15:00 - 15:30', status: 'AVAILABLE' },
-    { time: '15:30 - 16:00', status: 'AVAILABLE' },
-  ]
+  const currentPt = mockPTs.find((p) => p.id === selectedPtId) || mockPTs[0]
 
-  const currentPt = mockPTs.find((p) => p.id === Number(selectedPtId)) || mockPTs[0]
+  // BR-12 và UC-12 AF-3: gói phải còn hiệu lực và còn lượt
+  const canBook =
+    membership.status === 'ACTIVE' && membership.remainingSessions > 0 && membership.endDate >= today
 
-  const handleConfirmBooking = () => {
+  if (!canBook) {
+    return (
+      <div className="page-container">
+        <div className="page-header">
+          <h2>Đặt lịch Huấn luyện viên (PT Booking)</h2>
+        </div>
+        <div className="p-5 rounded-2xl bg-amber-950/60 border border-amber-800/70 text-amber-200 text-sm">
+          ⚠️ Gói tập của bạn đã hết hạn hoặc hết lượt PT nên chưa thể đặt lịch.
+          <div className="mt-4">
+            <Link to="/plans" className="btn-primary no-underline">Mua / gia hạn gói tập →</Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // Trạng thái từng khung giờ (FR-14): AVAILABLE xanh, MY_BOOKING vàng, BUSY đỏ
+  const slots = TIMES.map((time) => {
+    let status = 'BUSY'
+    if (memberHasBookingAt(selectedDate, time)) status = 'MY_BOOKING'
+    else if (getSlotStatus(currentPt.id, selectedDate, time) === 'OPEN' && !isPast(selectedDate, time))
+      status = 'AVAILABLE'
+    return { time, status }
+  })
+  const hasAvailable = slots.some((s) => s.status === 'AVAILABLE')
+
+  const handleConfirm = () => {
     if (!policyAgreed) {
-      alert('Vui lòng đồng ý với chính sách hủy lịch trước khi xác nhận!')
+      setError('Vui lòng đồng ý với chính sách hủy lịch trước khi xác nhận.')
       return
     }
-
-    // FR-20: Sinh mã Booking ID dạng BK-YYYYMMDD-NNN
-    const dateFormatted = selectedDate.replace(/-/g, '')
-    const randomNum = Math.floor(100 + Math.random() * 900)
-    const bookingId = `BK-${dateFormatted}-${randomNum}`
-
-    setBookingSuccess({
-      id: bookingId,
-      pt: currentPt.name,
-      date: selectedDate,
-      time: selectedSlot.time,
-    })
+    const result = createBooking({ ptId: currentPt.id, date: selectedDate, start: selectedTime, note })
+    if (!result.ok) {
+      setError(result.message)
+      // Slot bị chiếm / đã qua / trùng giờ: quay lại bước 2 để chọn lại (UC-12 AF-1)
+      if (['SLOT_TAKEN', 'SLOT_UNAVAILABLE', 'TIME_CONFLICT'].includes(result.code)) {
+        setSelectedTime(null)
+        setStep(2)
+      }
+      return
+    }
+    setError('')
+    setSuccess(result.booking)
   }
 
   return (
-    <div className="page-container" style={{ maxWidth: '800px' }}>
+    <div className="page-container">
       <div className="page-header">
         <h2>Đặt lịch Huấn luyện viên (PT Booking)</h2>
-        <p>Quy trình đặt lịch 3 bước chuẩn xác và thuận tiện</p>
+        <p>Quy trình đặt lịch 3 bước. Bạn còn {membership.remainingSessions} lượt PT trong gói.</p>
       </div>
 
       {/* NFR-05: Thanh tiến trình 3 bước */}
       <div className="wizard-progress">
-        <div className={`wizard-step ${step >= 1 ? 'active' : ''} ${step > 1 ? 'completed' : ''}`}>
+        <div className={`wizard-step ${step === 1 ? 'active' : ''} ${step > 1 ? 'completed' : ''}`}>
           <div className="step-circle">{step > 1 ? '✓' : '1'}</div>
-          <span>1. Chọn HLV (PT)</span>
+          <span>Chọn HLV</span>
         </div>
-        <div className={`wizard-step ${step >= 2 ? 'active' : ''} ${step > 2 ? 'completed' : ''}`}>
+        <div className={`wizard-step ${step === 2 ? 'active' : ''} ${step > 2 ? 'completed' : ''}`}>
           <div className="step-circle">{step > 2 ? '✓' : '2'}</div>
-          <span>2. Chọn Ngày & Giờ</span>
+          <span>Chọn ngày & giờ</span>
         </div>
         <div className={`wizard-step ${step === 3 ? 'active' : ''}`}>
           <div className="step-circle">3</div>
-          <span>3. Xác nhận đặt lịch</span>
+          <span>Xác nhận</span>
         </div>
       </div>
 
-      {/* BƯỚC 1: Chọn Huấn luyện viên */}
+      {error && (
+        <div className="mb-4 p-3 rounded-xl bg-rose-950/80 border border-rose-800/80 text-rose-300 text-xs font-medium">
+          ⚠️ {error}
+        </div>
+      )}
+
+      {/* BƯỚC 1 */}
       {step === 1 && (
         <div>
-          <h3>Bước 1: Chọn Huấn luyện viên phù hợp</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <h3 className="text-base font-bold text-white mb-3">Bước 1: Chọn Huấn luyện viên</h3>
+          <div className="space-y-3">
             {mockPTs.map((pt) => (
               <div
                 key={pt.id}
-                onClick={() => setSelectedPtId(pt.id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '16px',
-                  padding: '16px',
-                  borderRadius: '8px',
-                  border: selectedPtId === pt.id ? '2px solid #2e7d32' : '1px solid #cbd5e1',
-                  background: selectedPtId === pt.id ? '#f0fdf4' : '#fff',
-                  cursor: 'pointer',
+                onClick={() => {
+                  setSelectedPtId(pt.id)
+                  setSelectedTime(null)
                 }}
+                className={`flex items-center gap-4 p-4 rounded-2xl border cursor-pointer transition ${
+                  selectedPtId === pt.id
+                    ? 'border-emerald-500 bg-emerald-500/10'
+                    : 'border-slate-800 bg-slate-900 hover:border-slate-700'
+                }`}
               >
-                <img src={pt.avatar} alt={pt.name} style={{ width: '60px', height: '60px', borderRadius: '50%', objectFit: 'cover' }} />
-                <div style={{ flex: 1 }}>
-                  <h4 style={{ margin: '0 0 4px 0' }}>{pt.name}</h4>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>
-                    Chuyên môn: {pt.specialties.join(', ')} | Kinh nghiệm: {pt.experience} năm
+                <img src={pt.avatar} alt={pt.name} className="w-14 h-14 rounded-xl object-cover" />
+                <div className="flex-1">
+                  <h4 className="font-bold text-white">{pt.name}</h4>
+                  <div className="text-xs text-slate-400">
+                    {pt.specialties.join(', ')} | Kinh nghiệm: {pt.experience} năm
                   </div>
                 </div>
-                <div style={{ fontWeight: 700, color: '#f59e0b' }}>★ {pt.rating}</div>
+                <div className="font-bold text-amber-400">★ {pt.rating}</div>
               </div>
             ))}
           </div>
-
-          <div style={{ marginTop: '24px', textAlign: 'right' }}>
-            <button className="btn-primary" onClick={() => setStep(2)}>
-              Tiếp tục: Chọn lịch tập →
-            </button>
+          <div className="mt-6 text-right">
+            <button className="btn-primary" onClick={() => setStep(2)}>Tiếp tục: Chọn lịch tập →</button>
           </div>
         </div>
       )}
 
-      {/* BƯỚC 2: Chọn Ngày & Giờ theo Calendar FR-14 */}
+      {/* BƯỚC 2 */}
       {step === 2 && (
         <div>
-          <h3>Bước 2: Chọn Ngày & Khung giờ tập với {currentPt.name}</h3>
+          <h3 className="text-base font-bold text-white mb-3">Bước 2: Chọn ngày và khung giờ với {currentPt.name}</h3>
 
-          <div className="form-group" style={{ marginBottom: '16px', maxWidth: '240px' }}>
-            <label>Chọn ngày tập:</label>
+          <div className="form-group" style={{ maxWidth: '240px' }}>
+            <label>Chọn ngày tập</label>
             <input
               type="date"
               value={selectedDate}
-              min="2026-10-21"
-              onChange={(e) => setSelectedDate(e.target.value)}
+              min={today}
+              onChange={(e) => {
+                setSelectedDate(e.target.value || today)
+                setSelectedTime(null)
+                setError('')
+              }}
             />
           </div>
 
-          {/* FR-14: Mã màu khung giờ */}
           <div className="slot-legend">
-            <div className="legend-item">
-              <div className="legend-color" style={{ background: '#22c55e' }}></div>
-              <span>Còn trống (Xanh lá)</span>
-            </div>
-            <div className="legend-item">
-              <div className="legend-color" style={{ background: '#eab308' }}></div>
-              <span>Lịch của bạn (Vàng)</span>
-            </div>
-            <div className="legend-item">
-              <div className="legend-color" style={{ background: '#ef4444' }}></div>
-              <span>Đã bận (Đỏ)</span>
-            </div>
+            <div className="legend-item"><div className="legend-color" style={{ background: '#22c55e' }}></div><span>Còn trống</span></div>
+            <div className="legend-item"><div className="legend-color" style={{ background: '#eab308' }}></div><span>Lịch của bạn</span></div>
+            <div className="legend-item"><div className="legend-color" style={{ background: '#ef4444' }}></div><span>Bận</span></div>
           </div>
 
           <div className="slots-grid">
-            {slots.map((s, index) => {
-              const isSelected = selectedSlot?.time === s.time
-              if (s.status === 'AVAILABLE') {
+            {slots.map((s) => {
+              if (s.status === 'AVAILABLE')
                 return (
                   <button
-                    key={index}
-                    className={`slot-btn slot-available ${isSelected ? 'selected' : ''}`}
-                    onClick={() => setSelectedSlot(s)}
+                    key={s.time}
+                    className={`slot-btn ${selectedTime === s.time ? 'selected' : ''}`}
+                    onClick={() => {
+                      setSelectedTime(s.time)
+                      setError('')
+                    }}
                   >
-                    {s.time}
+                    {s.time} - {slotEnd(s.time)}
                   </button>
                 )
-              }
-              if (s.status === 'MY_BOOKING') {
+              if (s.status === 'MY_BOOKING')
                 return (
-                  <button key={index} className="slot-btn slot-my-booking" disabled>
-                    {s.time} <br /><small>(Đã đặt)</small>
+                  <button key={s.time} className="slot-btn slot-my-booking" disabled>
+                    {s.time} - {slotEnd(s.time)}<br /><small>(Bạn đã đặt)</small>
                   </button>
                 )
-              }
               return (
-                <button key={index} className="slot-btn slot-busy" disabled>
-                  {s.time} <br /><small>(Bận)</small>
+                <button key={s.time} className="slot-btn slot-busy" disabled>
+                  {s.time} - {slotEnd(s.time)}<br /><small>(Bận)</small>
                 </button>
               )
             })}
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '24px' }}>
-            <button className="btn-secondary" onClick={() => setStep(1)}>
-              ← Quay lại chọn PT
-            </button>
+          {!hasAvailable && (
+            <p className="text-xs text-amber-300 mb-4">Ngày này HLV không còn khung giờ trống, hãy chọn ngày khác.</p>
+          )}
+
+          <div className="flex justify-between mt-6">
+            <button className="btn-secondary" onClick={() => setStep(1)}>← Quay lại chọn PT</button>
             <button
-              className="btn-primary"
-              disabled={!selectedSlot}
+              className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed"
+              disabled={!selectedTime}
               onClick={() => {
-                if (!selectedSlot) alert('Vui lòng chọn một khung giờ khả dụng!')
-                else setStep(3)
+                setError('')
+                setStep(3)
               }}
             >
-              Tiếp tục: Xác nhận thông tin →
+              Tiếp tục: Xác nhận →
             </button>
           </div>
         </div>
       )}
 
-      {/* BƯỚC 3: Xác nhận & Trừ lượt FR-19, FR-20, BR-14 */}
+      {/* BƯỚC 3 */}
       {step === 3 && (
         <div>
-          <h3>Bước 3: Xác nhận thông tin đặt lịch</h3>
-          <div style={{ background: '#fff', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '20px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px' }}>
-              <span>Huấn luyện viên:</span>
-              <strong>{currentPt.name}</strong>
+          <h3 className="text-base font-bold text-white mb-3">Bước 3: Xác nhận thông tin đặt lịch</h3>
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 text-sm">
+            <div className="flex justify-between py-3 border-b border-slate-800">
+              <span className="text-slate-400">Huấn luyện viên</span>
+              <strong className="text-white">{currentPt.name}</strong>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid #e2e8f0' }}>
-              <span>Ngày tập:</span>
-              <strong>{selectedDate}</strong>
+            <div className="flex justify-between py-3 border-b border-slate-800">
+              <span className="text-slate-400">Ngày tập</span>
+              <strong className="text-white">{fmtDate(selectedDate)}</strong>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid #e2e8f0' }}>
-              <span>Khung giờ:</span>
-              <strong>{selectedSlot?.time} (30 phút)</strong>
+            <div className="flex justify-between py-3 border-b border-slate-800">
+              <span className="text-slate-400">Khung giờ</span>
+              <strong className="text-white">{selectedTime} - {slotEnd(selectedTime)} (30 phút)</strong>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid #e2e8f0', color: '#16a34a' }}>
-              <span>Gói tập áp dụng:</span>
-              <strong>Trừ 1 buổi (Còn 8 buổi)</strong>
+            <div className="flex justify-between py-3 border-b border-slate-800">
+              <span className="text-slate-400">Gói tập áp dụng</span>
+              <strong className="text-emerald-400">
+                Trừ 1 buổi (còn {membership.remainingSessions - 1} buổi)
+              </strong>
             </div>
 
-            <div className="form-group" style={{ marginTop: '16px' }}>
-              <label>Ghi chú cho HLV (Tùy chọn):</label>
+            <div className="form-group mt-4">
+              <label>Ghi chú cho HLV (tùy chọn)</label>
               <textarea
                 rows={3}
                 placeholder="Ví dụ: Tập trung cơ vai, đang đau nhẹ khớp gối..."
@@ -223,48 +242,43 @@ function Three_Step_Booking() {
               />
             </div>
 
-            <div style={{ marginTop: '16px', background: '#f8fafc', padding: '12px', borderRadius: '6px' }}>
-              <label style={{ display: 'flex', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={policyAgreed}
-                  onChange={(e) => setPolicyAgreed(e.target.checked)}
-                />
-                <span>
-                  Tôi đồng ý với chính sách hủy lịch: <strong>Hủy trước 2 tiếng được hoàn lượt tập</strong>, hủy sát giờ (&lt;2h) sẽ không hoàn lượt (BR-14).
-                </span>
-              </label>
-            </div>
+            <label className="flex gap-2 text-xs text-slate-300 cursor-pointer bg-slate-950 p-3 rounded-xl border border-slate-800">
+              <input
+                type="checkbox"
+                style={{ width: 'auto' }}
+                checked={policyAgreed}
+                onChange={(e) => setPolicyAgreed(e.target.checked)}
+              />
+              <span>
+                Tôi đồng ý với chính sách hủy lịch: <strong>hủy trước giờ tập từ 2 tiếng được hoàn lượt</strong>; hủy sát giờ
+                (dưới 2 tiếng) vẫn hủy được nhưng <strong>không hoàn lượt</strong>.
+              </span>
+            </label>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '24px' }}>
-            <button className="btn-secondary" onClick={() => setStep(2)}>
-              ← Đổi giờ tập
-            </button>
-            <button className="btn-primary" onClick={handleConfirmBooking}>
-              Xác nhận Đặt lịch (Confirm)
-            </button>
+          <div className="flex justify-between mt-6">
+            <button className="btn-secondary" onClick={() => setStep(2)}>← Đổi giờ tập</button>
+            <button className="btn-primary" onClick={handleConfirm}>Xác nhận đặt lịch</button>
           </div>
         </div>
       )}
 
-      {/* Popup thông báo thành công */}
-      {bookingSuccess && (
+      {/* Popup thành công */}
+      {success && (
         <div className="modal-overlay">
-          <div className="modal-content" style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: '48px', color: '#16a34a' }}>✓</div>
+          <div className="modal-content text-center">
+            <div className="text-5xl text-emerald-400">✓</div>
             <h3>Đặt lịch thành công!</h3>
-            <p>Mã đặt lịch của bạn: <strong>{bookingSuccess.id}</strong></p>
-            <p style={{ fontSize: '13px', color: '#64748b' }}>
-              Buổi tập với HLV <strong>{bookingSuccess.pt}</strong> vào lúc{' '}
-              <strong>{bookingSuccess.time} - {bookingSuccess.date}</strong>. Hệ thống đã gửi email xác nhận.
+            <p>
+              Mã đặt lịch: <strong className="text-white">{success.id}</strong>
+              <br />
+              Buổi tập với HLV <strong className="text-white">{success.ptName}</strong> lúc{' '}
+              <strong className="text-white">{success.start} - {success.end}, {fmtDate(success.date)}</strong>.
+              <br />
+              Trạng thái: <strong className="text-amber-400">Chờ HLV xác nhận</strong>.
             </p>
-            <button
-              className="btn-primary"
-              style={{ width: '100%', marginTop: '16px' }}
-              onClick={() => navigate('/my-bookings')}
-            >
-              Xem danh sách lịch tập của tôi
+            <button className="btn-primary w-full" onClick={() => navigate('/my-bookings')}>
+              Xem lịch tập của tôi
             </button>
           </div>
         </div>
@@ -272,5 +286,3 @@ function Three_Step_Booking() {
     </div>
   )
 }
-
-export default Three_Step_Booking
