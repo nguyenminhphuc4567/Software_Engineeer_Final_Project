@@ -1,76 +1,187 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useAppData } from '../context/AppDataContext'
+import { compressAvatar, validateAvatarFile } from '../utils/avatar'
+import DefaultAvatar from './DefaultAvatar'
+import '../styles/avatar.css'
 
-function compressImage(file) {
-  return new Promise((resolve, reject) => {
-    const objectUrl = URL.createObjectURL(file)
-    const image = new Image()
-    image.onload = () => {
-      const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-      const context = canvas.getContext('2d')
-      if (!context) {
-        URL.revokeObjectURL(objectUrl)
-        reject(new Error('Trình duyệt không thể xử lý ảnh này.'))
+const ROLE_LABEL = { MEMBER: 'Hội viên', PT: 'Huấn luyện viên', STAFF: 'Quản trị viên' }
+
+export default function ProfileAvatar({ role, name, fallbackSrc, size = 40, className = '', editable = true }) {
+  const { profileAvatars, setProfileAvatar } = useAppData()
+
+  const customAvatar = profileAvatars?.[role] || ''
+  const src = customAvatar || fallbackSrc || ''
+
+  const [brokenSrc, setBrokenSrc] = useState('') // ảnh lỗi thì quay về ảnh mặc định
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState(null) // { type: 'error' | 'success', text }
+
+  const triggerRef = useRef(null)
+  const dialogRef = useRef(null)
+  const closeRef = useRef(null)
+  const inputRef = useRef(null)
+
+  const showImage = Boolean(src) && brokenSrc !== src
+  const displayName = name || 'Người dùng'
+
+  const close = useCallback(() => setOpen(false), [])
+
+  // Khung xem ảnh: khóa cuộn trang, đóng bằng ESC, giữ focus trong khung, trả focus khi đóng
+  useEffect(() => {
+    if (!open) return undefined
+    const trigger = triggerRef.current
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeRef.current?.focus()
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        close()
         return
       }
-      context.drawImage(image, 0, 0, canvas.width, canvas.height)
-      canvas.toBlob((blob) => {
-        URL.revokeObjectURL(objectUrl)
-        if (!blob) {
-          reject(new Error('Không thể lưu ảnh. Hãy thử một ảnh khác.'))
-          return
+      if (e.key === 'Tab' && dialogRef.current) {
+        const items = dialogRef.current.querySelectorAll('button:not([disabled])')
+        if (!items.length) return
+        const first = items[0]
+        const last = items[items.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
         }
-        const reader = new FileReader()
-        reader.onload = () => resolve(reader.result)
-        reader.onerror = () => reject(new Error('Không thể đọc ảnh vừa chọn.'))
-        reader.readAsDataURL(blob)
-      }, 'image/jpeg', 0.84)
+      }
     }
-    image.onerror = () => {
-      URL.revokeObjectURL(objectUrl)
-      reject(new Error('Không thể mở ảnh này. Hãy chọn JPG, PNG hoặc WebP.'))
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = prevOverflow
+      trigger?.focus()
     }
-    image.src = objectUrl
-  })
-}
+  }, [open, close])
 
-export default function ProfileAvatar({ role, name, fallbackSrc, size = 40, className = '' }) {
-  const { profileAvatars, setProfileAvatar } = useAppData()
-  const inputRef = useRef(null)
-  const [error, setError] = useState('')
-  const avatar = profileAvatars[role]
-
-  const handleFile = async (event) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = '' // cho phép chọn lại cùng một file
     if (!file) return
-    if (!file.type.startsWith('image/')) {
-      setError('Vui lòng chọn một tệp hình ảnh.')
-      return
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Ảnh cần nhỏ hơn 5 MB. Hãy chọn ảnh khác.')
+
+    const problem = validateAvatarFile(file)
+    if (problem) {
+      setMessage({ type: 'error', text: problem })
       return
     }
     try {
-      setError('')
-      const optimized = await compressImage(file)
-      setProfileAvatar(role, optimized)
-    } catch (uploadError) {
-      setError(uploadError.message || 'Không thể cập nhật ảnh đại diện.')
+      setBusy(true)
+      setMessage(null)
+      const dataUrl = await compressAvatar(file)
+      setProfileAvatar(role, dataUrl)
+      setMessage({ type: 'success', text: 'Đã cập nhật ảnh đại diện.' })
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message || 'Không thể cập nhật ảnh đại diện.' })
+    } finally {
+      setBusy(false)
     }
   }
 
-  return <div className={`profile-avatar-control ${className}`} style={{ '--avatar-size': `${size}px` }}>
-    <button className="profile-avatar-button" type="button" onClick={() => inputRef.current?.click()} aria-label={`Đổi ảnh đại diện của ${name}`} title="Đổi ảnh đại diện">
-      <span className="profile-avatar-initial" aria-hidden="true">{name?.trim()?.charAt(0)?.toUpperCase() || '?'}</span>
-      {(avatar || fallbackSrc) && <img src={avatar || fallbackSrc} alt="" onError={(event) => { event.currentTarget.style.display = 'none' }} />}
-      <span className="profile-avatar-edit" aria-hidden="true">✎</span>
-    </button>
-    <input ref={inputRef} className="profile-avatar-input" type="file" accept="image/*" onChange={handleFile} aria-label="Chọn ảnh đại diện" />
-    {error && <span className="profile-avatar-error" role="alert">{error}</span>}
-  </div>
+  const handleRemove = () => {
+    if (!window.confirm('Xóa ảnh đại diện và quay về ảnh mặc định?')) return
+    setProfileAvatar(role, '')
+    setMessage({ type: 'success', text: 'Đã xóa ảnh đại diện.' })
+  }
+
+  const openViewer = () => {
+    setMessage(null)
+    setOpen(true)
+  }
+
+  return (
+    <div className={`pav ${className}`} style={{ '--avatar-size': `${size}px` }}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="pav-btn"
+        onClick={openViewer}
+        aria-label={`Xem ảnh đại diện của ${displayName}`}
+        title="Xem ảnh đại diện"
+      >
+        {showImage ? (
+          <img key={src} className="pav-media" src={src} alt="" onError={() => setBrokenSrc(src)} />
+        ) : (
+          <DefaultAvatar />
+        )}
+      </button>
+
+      {open &&
+        createPortal(
+          <div className="pav-overlay" onClick={close}>
+            <div
+              ref={dialogRef}
+              className="pav-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Ảnh đại diện của ${displayName}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button ref={closeRef} type="button" className="pav-close" onClick={close} aria-label="Đóng">
+                ✕
+              </button>
+
+              <div className="pav-stage">
+                {showImage ? (
+                  <img
+                    key={src}
+                    className="pav-media"
+                    src={src}
+                    alt={`Ảnh đại diện của ${displayName}`}
+                    onError={() => setBrokenSrc(src)}
+                  />
+                ) : (
+                  <DefaultAvatar />
+                )}
+              </div>
+
+              <h2 className="pav-name">{displayName}</h2>
+              <p className="pav-role">{ROLE_LABEL[role] || ''}</p>
+
+              {editable && (
+                <div className="pav-actions">
+                  <button
+                    type="button"
+                    className="pav-action pav-action--primary"
+                    onClick={() => inputRef.current?.click()}
+                    disabled={busy}
+                  >
+                    {busy ? 'Đang xử lý...' : customAvatar ? 'Đổi ảnh đại diện' : 'Tải ảnh lên'}
+                  </button>
+                  {customAvatar && (
+                    <button type="button" className="pav-action pav-action--danger" onClick={handleRemove} disabled={busy}>
+                      Xóa ảnh
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {message && (
+                <p className={`pav-msg pav-msg--${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>
+                  {message.type === 'error' ? '⚠️' : '✓'} {message.text}
+                </p>
+              )}
+
+              <input
+                ref={inputRef}
+                className="pav-file"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleFile}
+                aria-label="Chọn ảnh đại diện"
+              />
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
+  )
 }

@@ -606,3 +606,33 @@ input:focus, select:focus, textarea:focus {
   color: #94a3b8;
   margin-bottom: 20px;
 }
+/* ===== Login: cột thẻ trôi dọc kiểu marquee ===== */
+@keyframes marquee-up {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-50%); }
+}
+@keyframes marquee-down {
+  from { transform: translateY(-50%); }
+  to   { transform: translateY(0); }
+}
+
+.marquee-mask {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+}
+.marquee-track {
+  animation: marquee-up 45s linear infinite;
+  will-change: transform;
+}
+.marquee-track.reverse {
+  animation-name: marquee-down;
+  animation-duration: 55s;
+}
+.marquee-mask:hover .marquee-track {
+  animation-play-state: paused;
+}
+/* Người dùng bật "giảm chuyển động" thì dừng hiệu ứng (WCAG) */
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track { animation: none; }
+}

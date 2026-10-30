@@ -1,5 +1,8 @@
+import AvatarPicker from '../../components/AvatarPicker'
+import { useAppData } from '../../context/AppDataContext'
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
+
 
 export default function RegisterPage() {
   const navigate = useNavigate()
@@ -13,6 +16,8 @@ export default function RegisterPage() {
   const [showOtpModal, setShowOtpModal] = useState(false)
   const [otp, setOtp] = useState('')
   const [otpError, setOtpError] = useState('')
+  const { setProfileAvatar } = useAppData()
+  const [avatar, setAvatar] = useState('') // '' nghĩa là dùng ảnh mặc định
 
   // FR-01: Kiểm tra mật khẩu (>= 8 ký tự, 1 số, 1 chữ hoa)
   const isMinLength = formData.password.length >= 8
@@ -43,6 +48,7 @@ export default function RegisterPage() {
   const handleVerifyOtp = (e) => {
     e.preventDefault()
     if (otp === '123456' || otp.length === 6) {
+      setProfileAvatar('MEMBER', avatar) // avatar rỗng thì tài khoản dùng ảnh mặc định
       alert('Đăng ký tài khoản thành công! Bạn có thể đăng nhập ngay.')
       navigate('/login')
     } else {
@@ -61,6 +67,7 @@ export default function RegisterPage() {
         </div>
 
         <form onSubmit={handleRegister} className="space-y-3.5">
+          <AvatarPicker value={avatar} onChange={setAvatar} />
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1">
               Họ và tên <span className="text-rose-400">*</span>
