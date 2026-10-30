@@ -59,7 +59,7 @@ function PlansPage() {
   })
 
   return (
-    <div className="page-container">
+    <div className="page-container member-page member-plans">
       {/* FR-08, FR-09: Thẻ thông tin gói hiện tại */}
       {currentMembership && (
         <div className="membership-banner">

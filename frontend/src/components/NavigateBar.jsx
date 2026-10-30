@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { mockPTs } from '../data/mockPTs'
-import { useAppData, CURRENT_PT_ID } from '../context/AppDataContext'
+import { useAppData, CURRENT_PT_ID, CURRENT_MEMBER } from '../context/AppDataContext'
+import ProfileAvatar from './ProfileAvatar'
 
 function NavigateBar() {
   const location = useLocation()
@@ -10,21 +11,24 @@ function NavigateBar() {
   const role = localStorage.getItem('role') || 'MEMBER'
   const pendingCount = bookings.filter((b) => b.ptId === CURRENT_PT_ID && b.status === 'PENDING').length
   const ptName = mockPTs.find((p) => p.id === CURRENT_PT_ID)?.name
+  const profileName = role === 'PT' ? ptName : CURRENT_MEMBER.name
+  const fallbackAvatar = role === 'PT' ? mockPTs.find((p) => p.id === CURRENT_PT_ID)?.avatar : undefined
 
   const links =
     role === 'PT'
       ? [
+          { to: '/pt/dashboard', label: 'Tổng quan' },
           { to: '/pt/bookings', label: `Yêu cầu booking${pendingCount ? ` (${pendingCount})` : ''}` },
           { to: '/pt/schedule', label: 'Lịch làm việc' },
         ]
       : [
-          { to: '/plans', label: 'Gói tập (Plans)' },
-          { to: '/pts', label: 'Danh sách HLV (PTs)' },
-          { to: '/booking', label: 'Đặt lịch PT' },
-          { to: '/my-bookings', label: 'Lịch tập của tôi' },
-          { to: '/member-dashboard', label:'Trang cá nhân'}
+          { to: '/member-dashboard', label: 'Tổng quan' },
+          { to: '/pts', label: 'Khám phá HLV' },
+          { to: '/booking', label: 'Đặt lịch tập' },
+          { to: '/my-bookings', label: 'Lịch của tôi' },
+          { to: '/plans', label: 'Gói hội viên' },
         ]
-  const home = role === 'PT' ? '/pt/bookings' : '/plans'
+  const home = role === 'PT' ? '/pt/dashboard' : '/member-dashboard'
 
   const handleLogout = () => {
     // FR-03: hủy phiên làm việc ngay
@@ -39,19 +43,19 @@ function NavigateBar() {
 
   return (
     <nav className="navbar">
-      <Link to={home} className="nav-brand">
-        <span>⚡ FitHub Center</span>
-      </Link>
-
+      <div className="nav-top"><Link to={home} className="nav-brand"><span className="nav-brand-mark">F</span><span>fithub<span className="nav-brand-period">.</span></span></Link><span className="nav-workspace">FITNESS CLUB</span></div>
+      <div className="nav-section-label">WORKSPACE</div>
       <div className="nav-links">
         {links.map((l) => (
-          <Link key={l.to} to={l.to} className={location.pathname.startsWith(l.to) ? 'active' : ''}>
+          <Link key={l.to} to={l.to} className={(l.to === '/member-dashboard' || l.to === '/pt/dashboard' ? location.pathname === l.to : location.pathname.startsWith(l.to)) ? 'active' : ''}>
+            <span className="nav-link-icon" aria-hidden="true">{l.to.includes('dashboard') ? '⌂' : l.to.includes('schedule') || l.to.includes('bookings') ? '▦' : l.to.includes('plans') ? '◇' : '✦'}</span>
             {l.label}
           </Link>
         ))}
       </div>
 
       <div className="nav-user">
+        <div className="nav-account"><ProfileAvatar role={role} name={profileName} fallbackSrc={fallbackAvatar} size={38} /><div><strong>{profileName}</strong><span>{role === 'PT' ? 'Huấn luyện viên' : 'Hội viên'}</span></div></div>
         {role === 'PT' ? (
           <span className="nav-session-badge">HLV <strong>{ptName}</strong></span>
         ) : (
@@ -59,12 +63,8 @@ function NavigateBar() {
             PT: <strong>{membership.remainingSessions}</strong> buổi còn lại
           </span>
         )}
-        <button onClick={handleReset} className="btn-logout" style={{ color: '#94a3b8', borderColor: '#334155', background: 'transparent' }} title="Đưa dữ liệu demo về ban đầu">
-          Reset demo
-        </button>
-        <button onClick={handleLogout} className="btn-logout" title="Đăng xuất">
-          Đăng xuất
-        </button>
+        <button onClick={handleReset} className="btn-logout nav-reset" title="Đưa dữ liệu demo về ban đầu">Reset dữ liệu demo</button>
+        <button onClick={handleLogout} className="btn-logout" title="Đăng xuất"><span aria-hidden="true">↪</span> Đăng xuất</button>
       </div>
     </nav>
   )

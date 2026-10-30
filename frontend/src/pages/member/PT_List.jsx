@@ -4,87 +4,71 @@ import { mockPTs } from '../../data/mockPTs'
 
 export default function PTList() {
   const navigate = useNavigate()
-  const [search, setSearch] = useState('')
-  const [specialty, setSpecialty] = useState('ALL')
-
-  // FR-16: lưu bộ lọc gần nhất
-  useEffect(() => {
+  const [filters, setFilters] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('ptFilter') || '{}')
-      if (saved.search) setSearch(saved.search)
-      if (saved.specialty) setSpecialty(saved.specialty)
+      return { search: saved.search || '', specialty: saved.specialty || 'ALL', price: saved.price || 'ALL' }
     } catch {
-      /* bỏ qua */
+      return { search: '', specialty: 'ALL', price: 'ALL' }
     }
-  }, [])
+  })
+  const { search, specialty } = filters
 
   useEffect(() => {
-    localStorage.setItem('ptFilter', JSON.stringify({ search, specialty }))
-  }, [search, specialty])
+    localStorage.setItem('ptFilter', JSON.stringify(filters))
+  }, [filters])
 
   const allSpecialties = [...new Set(mockPTs.flatMap((p) => p.specialties))]
 
   const list = mockPTs.filter((p) => {
     const matchName = p.name.toLowerCase().includes(search.toLowerCase())
     const matchSpec = specialty === 'ALL' || p.specialties.includes(specialty)
-    return matchName && matchSpec
+    const matchPrice = filters.price === 'ALL' || (filters.price === 'under300' ? p.price <= 300000 : filters.price === '300to350' ? p.price > 300000 && p.price <= 350000 : p.price > 350000)
+    return matchName && matchSpec && matchPrice
   })
 
   return (
-    <div className="page-container">
-      <div className="page-header">
-        <h2>Danh sách Huấn luyện viên</h2>
-        <p>Tìm HLV phù hợp với mục tiêu tập luyện của bạn.</p>
+    <div className="page-container pt-page pt-directory">
+      <div className="page-header pt-directory-heading">
+        <div><p className="fb-eyebrow">TÌM NGƯỜI ĐỒNG HÀNH</p><h2>Huấn luyện viên phù hợp với bạn</h2><p>Chọn chuyên môn, xem hồ sơ và tìm khung giờ phù hợp với mục tiêu tập luyện.</p></div>
+        <span className="pt-result-total"><strong>{list.length}</strong><span>huấn luyện viên</span></span>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <input
-          type="text"
-          placeholder="🔍 Tìm theo tên HLV..."
+      <div className="pt-directory-filters">
+        <label className="pt-search-field"><span aria-hidden="true">⌕</span><input
+          type="search"
+          placeholder="Tìm theo tên huấn luyện viên"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={{ maxWidth: '300px' }}
-        />
-        <select
+          onChange={(e) => setFilters((current) => ({ ...current, search: e.target.value }))}
+        /></label>
+        <label className="pt-filter-select"><span>Chuyên môn</span><select
           value={specialty}
-          onChange={(e) => setSpecialty(e.target.value)}
-          style={{ maxWidth: '220px' }}
+          onChange={(e) => setFilters((current) => ({ ...current, specialty: e.target.value }))}
         >
           <option value="ALL">Tất cả chuyên môn</option>
           {allSpecialties.map((s) => (
             <option key={s} value={s}>{s}</option>
           ))}
-        </select>
+        </select></label>
+        <label className="pt-filter-select"><span>Mức giá / buổi</span><select value={filters.price} onChange={(e) => setFilters((current) => ({ ...current, price: e.target.value }))}>
+          <option value="ALL">Tất cả mức giá</option><option value="under300">Đến 300.000 ₫</option><option value="300to350">300.000 – 350.000 ₫</option><option value="over350">Trên 350.000 ₫</option>
+        </select></label>
       </div>
 
       {list.length === 0 ? (
-        <div className="text-center py-16 bg-slate-900/50 rounded-2xl border border-slate-800 text-slate-400">
-          Không tìm thấy HLV phù hợp. Hãy thử đổi bộ lọc.
+        <div className="pt-directory-empty"><span>⌕</span><h3>Chưa tìm thấy huấn luyện viên phù hợp</h3><p>Thử đổi từ khóa hoặc bộ lọc để xem thêm lựa chọn.</p><button className="btn-secondary" onClick={() => setFilters({ search: '', specialty: 'ALL', price: 'ALL' })}>Xóa bộ lọc</button>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="pt-directory-grid">
           {list.map((pt) => (
-            <div key={pt.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col gap-3">
-              <div className="flex items-center gap-4">
-                <img src={pt.avatar} alt={pt.name} className="w-16 h-16 rounded-xl object-cover" />
-                <div>
-                  <h3 className="text-lg font-bold text-white">{pt.name}</h3>
-                  <div className="text-amber-400 font-bold text-sm">★ {pt.rating}</div>
-                </div>
+            <article key={pt.id} className="pt-directory-card">
+              <div className="pt-card-cover"><img src={pt.avatar} alt={pt.name} /><span className="pt-card-rating">★ {pt.rating} <small>({pt.reviewsCount})</small></span></div>
+              <div className="pt-card-body"><div className="pt-card-title"><div><p className="fb-eyebrow">PERSONAL TRAINER</p><h3>{pt.name}</h3></div><span className="pt-card-experience">{pt.experience}+ năm<br />kinh nghiệm</span></div>
+                <div className="pt-card-tags">{pt.specialties.map((tag) => <span key={tag}>{tag}</span>)}</div>
+                <p className="pt-card-bio">{pt.bio}</p>
+                <div className="pt-card-footer"><div><strong>{pt.price.toLocaleString('vi-VN')} ₫</strong><span>/ buổi</span></div><div className="pt-card-actions"><Link to={`/pts/${pt.id}`} className="pt-profile-link">Hồ sơ <span aria-hidden="true">↗</span></Link><button className="btn-primary" onClick={() => navigate('/booking', { state: { selectedPtId: pt.id } })}>Đặt lịch</button></div></div>
               </div>
-              <div className="text-xs text-slate-400">
-                {pt.specialties.join(', ')} | Kinh nghiệm: {pt.experience} năm
-              </div>
-              <div className="flex gap-3 mt-auto">
-                <Link to={`/pts/${pt.id}`} className="btn-secondary no-underline">Xem chi tiết</Link>
-                <button
-                  className="btn-primary"
-                  onClick={() => navigate('/booking', { state: { selectedPtId: pt.id } })}
-                >
-                  Đặt lịch
-                </button>
-              </div>
-            </div>
+            </article>
           ))}
         </div>
       )}

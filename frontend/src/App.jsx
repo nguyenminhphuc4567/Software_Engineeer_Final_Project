@@ -19,6 +19,7 @@ import MemberDashboard from './pages/member/MemberDashboard'
 // PT
 import PTBookings from './pages/pt/PT_Bookings'
 import PTSchedule from './pages/pt/PT_Schedule'
+import PTDashboard from './pages/pt/PT_Dashboard'
 
 // Layout cho các trang cần đăng nhập: có thanh điều hướng
 function MainLayout() {
@@ -52,6 +53,7 @@ export default function App() {
 
 
             {/* PT */}
+            <Route path="/pt/dashboard" element={<PTDashboard />} />
             <Route path="/pt/bookings" element={<PTBookings />} />
             <Route path="/pt/schedule" element={<PTSchedule />} />
           </Route>

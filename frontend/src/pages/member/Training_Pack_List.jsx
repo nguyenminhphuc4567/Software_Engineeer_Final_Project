@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 const trainingPacks = [
@@ -36,7 +35,7 @@ export default function TrainingPackList() {
   const navigate = useNavigate()
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 py-10 px-4 sm:px-6">
+    <div className="member-page pt-training-packs min-h-screen bg-slate-950 text-slate-100 py-10 px-4 sm:px-6">
       <div className="max-w-6xl mx-auto space-y-8">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">

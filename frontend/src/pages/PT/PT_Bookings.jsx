@@ -70,7 +70,7 @@ export default function PTBookings() {
   }
 
   return (
-    <div className="page-container">
+    <div className="page-container pt-page pt-bookings">
       <div className="page-header">
         <h2>Yêu cầu booking của tôi</h2>
         <p>Xác nhận hoặc từ chối các buổi tập mà Member đã đặt với bạn.</p>

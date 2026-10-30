@@ -1,96 +1,35 @@
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import '../../styles/fithub-improvements.css'
 import { mockPTs } from '../../data/mockPTs'
+import { useAppData } from '../../context/AppDataContext'
+import { TIMES, addDays, isPast, toDateStr, fmtDate } from '../../utils/datetime'
 
 export default function PTDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const pt = mockPTs.find((item) => item.id === Number(id)) || mockPTs[0]
+  const { getSlotStatus } = useAppData()
+  const pt = mockPTs.find((item) => item.id === Number(id))
+  if (!pt) return <main className="pt-detail"><div className="pt-profile-shell"><Link className="pt-back-link" to="/pts">← Quay lại danh sách HLV</Link><section className="pt-profile-empty"><span>?</span><h1>Không tìm thấy hồ sơ</h1><p>Huấn luyện viên này không có trong danh sách hiện tại.</p><Link to="/pts" className="fb-button fb-button--primary">Xem danh sách HLV</Link></section></div></main>
 
-  return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 py-10 px-4 sm:px-6">
-      <div className="max-w-4xl mx-auto space-y-6">
-        
-        <Link
-          to="/pts"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300"
-        >
-          ← Quay lại danh sách HLV
-        </Link>
+  const availability = Array.from({ length: 7 }, (_, index) => addDays(new Date(), index))
+    .map((date) => toDateStr(date))
+    .map((date) => ({ date, slots: TIMES.filter((time) => !isPast(date, time) && getSlotStatus(pt.id, date, time) === 'OPEN').slice(0, 3) }))
+    .filter((day) => day.slots.length)
+    .slice(0, 4)
+  const selectTrainer = () => navigate('/booking', { state: { selectedPtId: pt.id } })
 
-        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
-          <div className="flex flex-col md:flex-row gap-8 items-start">
-            
-            {/* Cột trái: Avatar & Quick Action */}
-            <div className="text-center md:w-56 w-full flex-shrink-0">
-              <img
-                src={pt.avatar}
-                alt={pt.name}
-                className="w-32 h-32 sm:w-40 sm:h-40 rounded-3xl object-cover mx-auto border-4 border-slate-800 shadow-xl"
-              />
-              <h2 className="text-xl font-bold text-white mt-4">{pt.name}</h2>
-              <div className="text-xs text-amber-400 font-bold mt-1">
-                ★ {pt.rating} ({pt.reviewsCount} đánh giá tích cực)
-              </div>
-              <p className="text-xs text-slate-400 mt-1">HLV Thể hình chuyên nghiệp</p>
-
-              <button
-                onClick={() => navigate('/booking', { state: { selectedPtId: pt.id } })}
-                className="w-full mt-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 transition"
-              >
-                Đặt lịch tập với HLV này →
-              </button>
-            </div>
-
-            {/* Cột phải: Bio, Chứng chỉ (FR-13) */}
-            <div className="flex-1 space-y-6">
-              <div>
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-2">
-                  Tiểu sử & Triết lý huấn luyện
-                </h3>
-                <p className="text-xs text-slate-300 leading-relaxed bg-slate-950 p-4 rounded-xl border border-slate-800">
-                  {pt.bio}
-                </p>
-              </div>
-
-              {/* Bằng cấp & Chứng chỉ minh chứng (FR-13) */}
-              <div>
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-3">
-                  Bằng cấp & Chứng nhận quốc tế (FR-13)
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="p-3 rounded-xl bg-emerald-950/30 border border-emerald-900/60 flex items-center gap-2.5">
-                    <span className="text-emerald-400 font-bold">✓</span>
-                    <span className="text-xs text-emerald-200">NASM Certified Personal Trainer (CPT)</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-emerald-950/30 border border-emerald-900/60 flex items-center gap-2.5">
-                    <span className="text-emerald-400 font-bold">✓</span>
-                    <span className="text-xs text-emerald-200">Chứng chỉ Sơ cấp cứu CPR/AED Quốc tế</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-emerald-950/30 border border-emerald-900/60 flex items-center gap-2.5">
-                    <span className="text-emerald-400 font-bold">✓</span>
-                    <span className="text-xs text-emerald-200">Chứng nhận Dinh dưỡng Thể hình ACSM</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-emerald-950/30 border border-emerald-900/60 flex items-center gap-2.5">
-                    <span className="text-emerald-400 font-bold">✓</span>
-                    <span className="text-xs text-emerald-200">Bằng Cử nhân Thể dục Thể thao (ĐH TDTT)</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Video / Hình ảnh tập luyện mẫu */}
-              <div>
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-2">
-                  Video hướng dẫn kỹ thuật mẫu
-                </h3>
-                <div className="h-36 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center text-slate-500 text-xs">
-                  🎬 Video: Hướng dẫn kỹ thuật Squat & Deadlift an toàn khớp gối (Demo Video)
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </div>
+  return <main className="pt-detail">
+    <div className="pt-profile-shell">
+      <Link to="/pts" className="pt-back-link"><span aria-hidden="true">←</span> Tất cả huấn luyện viên</Link>
+      <section className="pt-profile-hero">
+        <div className="pt-profile-photo"><img src={pt.avatar} alt={pt.name} /><span>PERSONAL TRAINER</span></div>
+        <div className="pt-profile-intro"><div className="pt-profile-rating">★ {pt.rating} <span>({pt.reviewsCount} đánh giá)</span></div><h1>{pt.name}</h1><p>{pt.bio}</p><div className="pt-profile-tags">{pt.specialties.map((tag) => <span key={tag}>{tag}</span>)}</div><div className="pt-profile-facts"><div><strong>{pt.experience} năm</strong><span>Kinh nghiệm</span></div><div><strong>{pt.reviewsCount}+</strong><span>Học viên đánh giá</span></div><div><strong>{pt.price.toLocaleString('vi-VN')} ₫</strong><span>Chi phí mỗi buổi</span></div></div><button className="fb-button fb-button--primary pt-profile-cta" onClick={selectTrainer}>Đặt lịch với HLV này <span aria-hidden="true">→</span></button></div>
+      </section>
+      <section className="pt-profile-content">
+        <article className="pt-profile-about"><p className="fb-eyebrow">PHONG CÁCH HUẤN LUYỆN</p><h2>Đồng hành cùng mục tiêu của bạn</h2><p>{pt.bio}</p><h3>Chuyên môn</h3><div className="pt-profile-tags">{pt.specialties.map((tag) => <span key={tag}>✦ {tag}</span>)}</div><div className="pt-profile-note"><span>✦</span><p>Chọn một khung giờ phù hợp để bắt đầu buổi tập đầu tiên với {pt.name.split(' ')[0]}.</p></div></article>
+        <aside className="pt-availability-card"><div className="pt-panel-heading"><div><p className="fb-eyebrow">LỊCH CÓ THỂ ĐẶT</p><h2>Khung giờ gần đây</h2></div><span className="pt-availability-status"><i /> Còn chỗ</span></div>{availability.length ? <div className="pt-availability-list">{availability.map((day) => <div className="pt-availability-day" key={day.date}><div><strong>{fmtDate(day.date)}</strong><span>{day.slots.length} khung giờ khả dụng</span></div><div className="pt-availability-times">{day.slots.map((time) => <span key={time}>{time}</span>)}</div></div>)}</div> : <div className="pt-availability-empty"><span>◷</span><p>Chưa có khung giờ trống trong 7 ngày tới.</p></div>}<button className="fb-button fb-button--primary pt-availability-cta" onClick={selectTrainer}>Xem lịch & đặt buổi tập</button><p className="pt-availability-footnote">Lịch được lấy từ trạng thái khung giờ hiện tại.</p></aside>
+      </section>
+      <section className="pt-profile-bottom"><span className="pt-profile-bottom-icon">✦</span><div><strong>Sẵn sàng bắt đầu hành trình?</strong><p>Đặt một buổi tập và cùng HLV xây dựng lộ trình phù hợp với bạn.</p></div><button className="fb-button fb-button--secondary" onClick={selectTrainer}>Chọn lịch tập <span aria-hidden="true">→</span></button></section>
     </div>
-  )
+  </main>
 }

@@ -27,7 +27,7 @@ export default function ThreeStepBooking() {
 
   if (!canBook) {
     return (
-      <div className="page-container">
+      <div className="page-container pt-page pt-booking-flow">
         <div className="page-header">
           <h2>Đặt lịch Huấn luyện viên (PT Booking)</h2>
         </div>
@@ -71,7 +71,7 @@ export default function ThreeStepBooking() {
   }
 
   return (
-    <div className="page-container">
+    <div className="page-container pt-page pt-booking-flow">
       <div className="page-header">
         <h2>Đặt lịch Huấn luyện viên (PT Booking)</h2>
         <p>Quy trình đặt lịch 3 bước. Bạn còn {membership.remainingSessions} lượt PT trong gói.</p>

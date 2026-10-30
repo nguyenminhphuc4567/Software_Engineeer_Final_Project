@@ -44,7 +44,7 @@ export default function LoginPage() {
         localStorage.setItem('remember', 'true')
       }
       setToastSuccess('Đăng nhập thành công! Đang chuyển hướng...')
-      setTimeout(() => navigate(role === 'PT' ? '/PT/bookings' : '/plans'), 600)
+      setTimeout(() => navigate(role === 'PT' ? '/pt/dashboard' : '/member-dashboard'), 600)
     } else {
       setError('Email/SĐT hoặc mật khẩu không chính xác')
     }

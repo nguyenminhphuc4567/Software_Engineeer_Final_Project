@@ -85,7 +85,7 @@ export default function PTSchedule() {
   )}/${days[6].getFullYear()}`
 
   return (
-    <div className="page-container" style={{ maxWidth: '1180px' }}>
+    <div className="page-container pt-page pt-schedule" style={{ maxWidth: '1180px' }}>
       <div className="page-header">
         <h2>Lịch làm việc của tôi</h2>
         <p>Bấm vào từng khung giờ để mở (Trống) hoặc khóa (Bận). Nhớ bấm "Lưu lịch làm việc" khi xong.</p>

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, createElement } from 'react'
+import { createContext, useContext, useState, useEffect, createElement } from 'react'
 import { mockPTs } from '../data/mockPTs'
 import { addDays, toDateStr, slotEnd, toDateTime, isPast, fmtDate, defaultSlotStatus } from '../utils/datetime'
 
@@ -101,6 +101,13 @@ export function AppDataProvider({ children }) {
   }, [])
 
   const { membership, bookings, scheduleOverrides } = data
+  const profileAvatars = data.profileAvatars || {}
+
+  const setProfileAvatar = (role, avatar) =>
+    setData((current) => ({
+      ...current,
+      profileAvatars: { ...(current.profileAvatars || {}), [role]: avatar },
+    }))
 
   // ===== Truy vấn =====
   const findActiveBooking = (ptId, date, time) =>
@@ -240,6 +247,8 @@ export function AppDataProvider({ children }) {
   const value = {
     membership,
     bookings,
+    profileAvatars,
+    setProfileAvatar,
     findActiveBooking,
     getSlotStatus,
     memberHasBookingAt,
