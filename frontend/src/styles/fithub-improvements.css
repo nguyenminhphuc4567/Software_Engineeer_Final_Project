@@ -586,12 +586,22 @@ body { background: #080d16; color: #eef4f7; }
 .nav-account > div > span { color:#8091a3; font-size:8px; }
 .nav-session-badge { align-self:stretch; }
 .nav-account .profile-avatar-error { top:auto; bottom:calc(100% + 6px); }
+.api-health-status { display:flex; align-items:center; gap:8px; margin:13px 6px 0; padding:9px 10px; border:1px solid #263346; border-radius:10px; background:#101824; color:#9aa9b8; font-size:9px; }
+.api-health-dot { flex:0 0 7px; width:7px; height:7px; border-radius:50%; background:#8291a1; }
+.api-health-status.is-online { border-color:#234b3e; background:#11241e; color:#a4d9c4; }
+.api-health-status.is-online .api-health-dot { background:#4bd3a5; box-shadow:0 0 0 3px #4bd3a522; }
+.api-health-status.is-offline { border-color:#4b3940; background:#241a20; color:#c4a2a8; }
+.api-health-status.is-offline .api-health-dot { background:#dd7882; }
+.api-health-label { flex:1; }
+.api-health-status button { display:grid; width:23px; height:23px; place-items:center; border:1px solid #425164; border-radius:7px; background:#192432; color:#d3dde6; cursor:pointer; }
+.api-health-status button:disabled { opacity:.5; cursor:wait; }
 .member-profile-strip .profile-avatar-control { display:inline-flex; }
 .member-profile-strip .profile-avatar-edit { border-color:#0e1722; }
 .pt-dashboard-header-actions { display:flex; align-items:center; gap:12px; }
 @media(max-width:900px) {
   .nav-account { padding:0; }
   .nav-account > div:not(.profile-avatar-control) { display:none; }
+  .api-health-status { display:none; }
   .nav-account .profile-avatar-control { width:32px !important; height:32px !important; }
   .nav-account .profile-avatar-edit { width:14px; height:14px; font-size:8px; }
 }
@@ -601,4 +611,87 @@ body { background: #080d16; color: #eef4f7; }
 }
 @media(max-width:900px) {
   .fb-page,.page-container.pt-page,.member-page.page-container,.pt-detail { width:100% !important; margin-left:0 !important; }
+}
+.member-dashboard > .fb-shell {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+}
+
+.member-dashboard .member-profile-strip {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+  box-sizing: border-box;
+}
+@media (min-width: 901px) {
+  .navbar {
+    justify-content: flex-start !important;
+  }
+
+  .navbar .nav-links {
+    margin-top: 0 !important;
+  }
+
+  .navbar > .nav-user {
+    position: static !important;
+    left: auto !important;
+    bottom: auto !important;
+    width: 100% !important;
+    margin: auto 0 0 !important;
+  }
+}
+/* ===================== FIX: avatar mới + chân sidebar ===================== */
+
+/* 1) Avatar mới (.pav) bị luật cũ :not(.profile-avatar-control) bắt nhầm */
+.nav-account > div.pav { display: inline-flex; gap: 0; }
+.member-profile-strip .pav { display: inline-flex; }
+
+@media (max-width: 900px) {
+  .nav-account .pav { width: 32px !important; height: 32px !important; }
+}
+
+/* 2) Màn hình rộng: chân sidebar luôn nằm trong luồng, xếp dọc, không tràn */
+@media (min-width: 901px) {
+  .navbar {
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;          /* màn hình thấp thì cuộn thay vì tràn */
+    scrollbar-width: thin;
+  }
+
+  .navbar .nav-links { margin-bottom: auto !important; } /* đẩy phần dưới xuống đáy */
+
+  .navbar .nav-user {
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    float: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    flex: 0 0 auto;
+    width: 100% !important;
+    margin: 12px 0 0 !important;
+  }
+
+  .navbar .api-health-status {
+    position: static !important;
+    flex: 0 0 auto;
+    width: auto;
+    margin: 12px 6px 0;
+  }
+}
+
+/* 3) Màn hình thấp (laptop, cửa sổ trình duyệt có thanh công cụ): thu gọn để vừa */
+@media (min-width: 901px) and (max-height: 780px) {
+  .navbar { padding-top: 16px; padding-bottom: 10px; }
+  .nav-top { padding-bottom: 14px; }
+  .navbar .nav-links a { min-height: 36px; }
+  .navbar .nav-user { gap: 6px !important; padding-top: 8px; }
+  .navbar .nav-session-badge { padding: 8px 12px; line-height: 1.4; }
+  .navbar .btn-logout { min-height: 32px; }
+  .nav-account { padding-bottom: 4px; }
 }
