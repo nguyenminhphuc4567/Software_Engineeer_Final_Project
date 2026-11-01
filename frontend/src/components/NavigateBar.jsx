@@ -2,7 +2,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { mockPTs } from '../data/mockPTs'
 import { useAppData, CURRENT_PT_ID, CURRENT_MEMBER } from '../context/AppDataContext'
 import ProfileAvatar from './ProfileAvatar'
-import ApiHealthStatus from './ApiHealthStatus'
 
 function NavigateBar() {
   const location = useLocation()
@@ -28,6 +27,7 @@ function NavigateBar() {
           { to: '/booking', label: 'Đặt lịch tập' },
           { to: '/my-bookings', label: 'Lịch của tôi' },
           { to: '/plans', label: 'Gói hội viên' },
+          { to: '/purchase-history', label: 'Lịch sử mua hàng' },
         ]
   const home = role === 'PT' ? '/pt/dashboard' : '/member-dashboard'
 
@@ -54,7 +54,6 @@ function NavigateBar() {
           </Link>
         ))}
       </div>
-      <ApiHealthStatus />
 
       <div className="nav-user">
         <div className="nav-account"><ProfileAvatar role={role} name={profileName} fallbackSrc={fallbackAvatar} size={38} /><div><strong>{profileName}</strong><span>{role === 'PT' ? 'Huấn luyện viên' : 'Hội viên'}</span></div></div>

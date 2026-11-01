@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { mockPTs } from '../../data/mockPTs'
+import { useAppData } from '../../context/AppDataContext'
 
 // Tài khoản mẫu để demo (chỉ dùng khi chưa có backend)
 const DEMO_ACCOUNTS = {
   MEMBER: { label: 'Hội viên', identifier: 'member@test.com', password: 'Abc12345' },
   PT: { label: 'HLV (PT)', identifier: 'pt.nguyen@test.com', password: 'Abc12345' },
-  STAFF: { label: 'Quản trị', identifier: 'admin@fithub.vn', password: 'Admin12345' },
+  STAFF: { label: 'Nhân viên', identifier: 'staff@fithub.vn', password: 'Staff12345' },
+  ADMIN: { label: 'Admin', identifier: 'admin@fithub.vn', password: 'Admin12345' },
 }
 
 /* ---------- Các thẻ mô phỏng giao diện app, chạy trôi bên phải ---------- */
@@ -146,6 +148,7 @@ export default function LoginPage() {
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const { staffAccounts } = useAppData()
 
   const fillDemo = (key) => {
     setIdentifier(DEMO_ACCOUNTS[key].identifier)
@@ -167,9 +170,27 @@ export default function LoginPage() {
       return
     }
 
-    // Giả lập role từ email. Khi có backend, role do server trả về
+    // Đăng nhập demo theo Actor. Backend thực tế phải xác thực bằng API.
     const id = identifier.trim().toLowerCase()
-    const role = id.startsWith('pt.') ? 'PT' : id.startsWith('admin@') ? 'STAFF' : 'MEMBER'
+    let role = 'MEMBER'
+    if (id === 'admin@fithub.vn') {
+      if (password !== 'Admin12345') { setError('Email hoặc mật khẩu Admin không chính xác.'); return }
+      role = 'ADMIN'
+      localStorage.removeItem('staffId')
+    } else if (id.startsWith('pt.')) {
+      role = 'PT'
+      localStorage.removeItem('staffId')
+    } else if (staffAccounts.some((x) => x.email.toLowerCase() === id) || id.endsWith('@fithub.vn')) {
+      const account = staffAccounts.find((x) => x.email.toLowerCase() === id)
+      if (!account || account.status !== 'ACTIVE' || password !== 'Staff12345') {
+        setError('Tài khoản Staff không tồn tại, đã bị khóa hoặc mật khẩu không chính xác.')
+        return
+      }
+      role = 'STAFF'
+      localStorage.setItem('staffId', account.id)
+    } else {
+      localStorage.removeItem('staffId')
+    }
 
     setError('')
     setLoading(true)
@@ -179,7 +200,7 @@ export default function LoginPage() {
     else localStorage.removeItem('remember')
 
     setSuccess('Đăng nhập thành công! Đang chuyển hướng...')
-    setTimeout(() => navigate(role === 'PT' ? '/pt/bookings' : '/plans'), 600)
+    setTimeout(() => navigate(role === 'PT' ? '/pt/bookings' : role === 'STAFF' ? '/staff' : role === 'ADMIN' ? '/admin' : '/plans'), 600)
   }
 
   const inputCls =

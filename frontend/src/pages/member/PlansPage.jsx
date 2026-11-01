@@ -34,12 +34,12 @@ const initialPlans = [
 ]
 
 function PlansPage() {
-  const [plans] = useState(initialPlans)
   const [selectedPlan, setSelectedPlan] = useState(null)
   const [filterDuration, setFilterDuration] = useState('ALL')
 
   // Gói tập hiện tại của Member (FR-08, FR-09)
-    const { membership } = useAppData()
+    const { membership, plans: sharedPlans } = useAppData()
+    const plans = sharedPlans?.length ? sharedPlans : initialPlans
     const todayStr = toDateStr(new Date())
     const currentMembership = {
       planName: membership.planName,
@@ -51,7 +51,7 @@ function PlansPage() {
       totalSessions: membership.totalSessions,
   }
 
-  const filteredPlans = plans.filter((p) => {
+  const filteredPlans = plans.filter((p) => p.status !== 'INACTIVE').filter((p) => {
     if (filterDuration === '30') return p.durationDays === 30
     if (filterDuration === '90') return p.durationDays === 90
     if (filterDuration === '365') return p.durationDays === 365
@@ -124,7 +124,7 @@ function PlansPage() {
             </div>
 
             <ul className="plan-perks">
-              {plan.perks.map((perk, i) => (
+              {(plan.perks || [plan.description || 'Quyền lợi theo gói']).map((perk, i) => (
                 <li key={i}>
                   <span style={{ color: '#2e7d32', fontWeight: 'bold' }}>✓</span> {perk}
                 </li>
@@ -152,12 +152,12 @@ function PlansPage() {
             </p>
             <h4 style={{ margin: '14px 0 6px 0', fontSize: '14px' }}>Quyền lợi đầy đủ:</h4>
             <ul style={{ paddingLeft: '20px', margin: 0, color: '#475569' }}>
-              {selectedPlan.perks.map((p, idx) => (
+              {(selectedPlan.perks || [selectedPlan.description || 'Quyền lợi theo gói']).map((p, idx) => (
                 <li key={idx} style={{ marginBottom: '4px' }}>{p}</li>
               ))}
             </ul>
             <h4 style={{ margin: '14px 0 6px 0', fontSize: '14px' }}>Điều khoản & Quy định:</h4>
-            <p style={{ fontSize: '12px', color: '#64748b', margin: 0 }}>{selectedPlan.terms}</p>
+            <p style={{ fontSize: '12px', color: '#64748b', margin: 0 }}>{selectedPlan.terms || 'Áp dụng theo quy định FitHub.'}</p>
 
             <div style={{ marginTop: '20px', padding: '12px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
