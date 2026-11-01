@@ -34,10 +34,10 @@ export default function AdminDashboard() {
   const [notice, setNotice] = useState('')
 
   const notify = (message) => { setNotice(message); window.setTimeout(() => setNotice(''), 2800) }
-  const staffCount = employees.filter((x) => x.employeeType === 'STAFF').length
-  const trainerCount = employees.filter((x) => x.employeeType === 'PT').length
-  const activeCount = employees.filter((x) => x.status === 'ACTIVE').length
-  const filteredEmployees = useMemo(() => employees.filter((x) => {
+  const staffCount = (employees || []).filter((x) => x.employeeType === 'STAFF').length
+  const trainerCount = (employees || []).filter((x) => x.employeeType === 'PT').length
+  const activeCount = (employees || []).filter((x) => x.status === 'ACTIVE').length
+  const filteredEmployees = useMemo(() => (employees || []).filter((x) => {
     const haystack = `${x.name} ${x.email} ${x.phone || ''} ${x.position || ''}`.toLowerCase()
     const kindOk = typeFilter === 'ALL' || (typeFilter === 'PT' ? x.employeeType === 'PT' : x.employeeType === 'STAFF' && x.employmentType === typeFilter)
     const statusOk = statusFilter === 'ALL' || x.status === statusFilter

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { mockPTs } from '../../data/mockPTs'
 import { useAppData } from '../../context/AppDataContext'
+import DatePickerPopup from '../../components/DatePickerPopup'
 import { TIMES, toDateStr, slotEnd, isPast, fmtDate } from '../../utils/datetime'
 
 export default function ThreeStepBooking() {
@@ -41,15 +42,18 @@ export default function ThreeStepBooking() {
     )
   }
 
-  // Trạng thái từng khung giờ (FR-14): AVAILABLE xanh, MY_BOOKING vàng, BUSY đỏ
+  // Trạng thái từng khung giờ (FR-14): AVAILABLE xanh, MY_BOOKING vàng, BUSY đỏ, PAST đã qua
   const slots = TIMES.map((time) => {
     let status = 'BUSY'
-    if (memberHasBookingAt(selectedDate, time)) status = 'MY_BOOKING'
-    else if (getSlotStatus(currentPt.id, selectedDate, time) === 'OPEN' && !isPast(selectedDate, time))
-      status = 'AVAILABLE'
+    if (isPast(selectedDate, time)) status = 'PAST'
+    else if (memberHasBookingAt(selectedDate, time)) status = 'MY_BOOKING'
+    else if (getSlotStatus(currentPt.id, selectedDate, time) === 'OPEN') status = 'AVAILABLE'
     return { time, status }
   })
-  const hasAvailable = slots.some((s) => s.status === 'AVAILABLE')
+  const availableCount = slots.filter((s) => s.status === 'AVAILABLE').length
+  const hasAvailable = availableCount > 0
+  const morning = slots.filter((s) => Number(s.time.split(':')[0]) < 12)
+  const afternoon = slots.filter((s) => Number(s.time.split(':')[0]) >= 12)
 
   const handleConfirm = () => {
     if (!policyAgreed) {
@@ -68,6 +72,33 @@ export default function ThreeStepBooking() {
     }
     setError('')
     setSuccess(result.booking)
+  }
+
+  const renderSlot = (s) => {
+    if (s.status === 'AVAILABLE')
+      return (
+        <button
+          key={s.time}
+          className={`slot-btn ${selectedTime === s.time ? 'selected' : ''}`}
+          onClick={() => {
+            setSelectedTime(s.time)
+            setError('')
+          }}
+        >
+          {s.time} - {slotEnd(s.time)}
+        </button>
+      )
+    if (s.status === 'MY_BOOKING')
+      return (
+        <button key={s.time} className="slot-btn slot-my-booking" disabled>
+          {s.time} - {slotEnd(s.time)}<br /><small>(Bạn đã đặt)</small>
+        </button>
+      )
+    return (
+      <button key={s.time} className="slot-btn slot-busy" disabled>
+        {s.time} - {slotEnd(s.time)}<br /><small>{s.status === 'PAST' ? '(Đã qua)' : '(Bận)'}</small>
+      </button>
+    )
   }
 
   return (
@@ -136,74 +167,65 @@ export default function ThreeStepBooking() {
 
       {/* BƯỚC 2 */}
       {step === 2 && (
-        <div>
-          <h3 className="text-base font-bold text-white mb-3">Bước 2: Chọn ngày và khung giờ với {currentPt.name}</h3>
-
-          <div className="form-group" style={{ maxWidth: '240px' }}>
-            <label>Chọn ngày tập</label>
-            <input
-              type="date"
-              value={selectedDate}
-              min={today}
-              onChange={(e) => {
-                setSelectedDate(e.target.value || today)
-                setSelectedTime(null)
-                setError('')
-              }}
-            />
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
+          <div className="mb-5 flex items-center gap-3">
+            <img src={currentPt.avatar} alt="" className="h-12 w-12 rounded-xl object-cover" />
+            <div>
+              <h3 className="text-base font-bold text-white">Bước 2: Chọn ngày và khung giờ</h3>
+              <p className="text-xs text-slate-400">Huấn luyện viên {currentPt.name}</p>
+            </div>
           </div>
 
-          <div className="slot-legend">
-            <div className="legend-item"><div className="legend-color" style={{ background: '#22c55e' }}></div><span>Còn trống</span></div>
-            <div className="legend-item"><div className="legend-color" style={{ background: '#eab308' }}></div><span>Lịch của bạn</span></div>
-            <div className="legend-item"><div className="legend-color" style={{ background: '#ef4444' }}></div><span>Bận</span></div>
+          {/* Popup lịch chọn ngày */}
+          <DatePickerPopup
+            value={selectedDate}
+            min={today}
+            onChange={(date) => {
+              setSelectedDate(date || today)
+              setSelectedTime(null)
+              setError('')
+            }}
+          />
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="slot-legend" style={{ marginBottom: 0 }}>
+              <div className="legend-item"><div className="legend-color" style={{ background: '#22c55e' }}></div><span>Còn trống</span></div>
+              <div className="legend-item"><div className="legend-color" style={{ background: '#eab308' }}></div><span>Lịch của bạn</span></div>
+              <div className="legend-item"><div className="legend-color" style={{ background: '#ef4444' }}></div><span>Bận / đã qua</span></div>
+            </div>
+            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${hasAvailable ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}>
+              {hasAvailable ? `Còn ${availableCount} khung giờ trống` : 'Hết khung giờ trống'}
+            </span>
           </div>
 
-          <div className="slots-grid">
-            {slots.map((s) => {
-              if (s.status === 'AVAILABLE')
-                return (
-                  <button
-                    key={s.time}
-                    className={`slot-btn ${selectedTime === s.time ? 'selected' : ''}`}
-                    onClick={() => {
-                      setSelectedTime(s.time)
-                      setError('')
-                    }}
-                  >
-                    {s.time} - {slotEnd(s.time)}
-                  </button>
-                )
-              if (s.status === 'MY_BOOKING')
-                return (
-                  <button key={s.time} className="slot-btn slot-my-booking" disabled>
-                    {s.time} - {slotEnd(s.time)}<br /><small>(Bạn đã đặt)</small>
-                  </button>
-                )
-              return (
-                <button key={s.time} className="slot-btn slot-busy" disabled>
-                  {s.time} - {slotEnd(s.time)}<br /><small>(Bận)</small>
-                </button>
-              )
-            })}
-          </div>
+          <p className="mt-4 text-xs font-bold tracking-wider text-slate-500">BUỔI SÁNG</p>
+          <div className="slots-grid" style={{ marginTop: 8, marginBottom: 12 }}>{morning.map(renderSlot)}</div>
+          <p className="text-xs font-bold tracking-wider text-slate-500">BUỔI CHIỀU</p>
+          <div className="slots-grid" style={{ marginTop: 8, marginBottom: 12 }}>{afternoon.map(renderSlot)}</div>
 
           {!hasAvailable && (
             <p className="text-xs text-amber-300 mb-4">Ngày này HLV không còn khung giờ trống, hãy chọn ngày khác.</p>
           )}
 
-          <div className="flex justify-between mt-6">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-5">
             <button className="btn-secondary" onClick={() => setStep(1)}>← Quay lại chọn PT</button>
-            <button
-              className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed"
-              disabled={!selectedTime}
-              onClick={() => {
-                setError('')
-                setStep(3)
-              }}
-            >
-              Tiếp tục: Xác nhận →
-            </button>
+            <div className="flex items-center gap-4">
+              {selectedTime && (
+                <span className="text-xs text-slate-300">
+                  Đã chọn: <strong className="text-emerald-400">{selectedTime} - {slotEnd(selectedTime)}</strong>, {fmtDate(selectedDate)}
+                </span>
+              )}
+              <button
+                className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed"
+                disabled={!selectedTime}
+                onClick={() => {
+                  setError('')
+                  setStep(3)
+                }}
+              >
+                Tiếp tục: Xác nhận →
+              </button>
+            </div>
           </div>
         </div>
       )}

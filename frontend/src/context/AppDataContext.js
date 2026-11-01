@@ -18,6 +18,11 @@ const ACTIVE = ['PENDING', 'CONFIRMED']
 const ok = (extra = {}) => ({ ok: true, ...extra })
 const fail = (code, message) => ({ ok: false, code, message })
 
+const DEFAULT_MEMBERS = [
+  { id: 'member-1', name: 'Nguyễn Văn A', email: 'member@test.com', phone: '0901234567', status: 'ACTIVE', joinedAt: '2026-01-01' },
+]
+const DEFAULT_THRESHOLDS = { silver: 5000000, gold: 15000000, platinum: 30000000 }
+
 // Dữ liệu mẫu, ngày tính theo hôm nay để lúc nào demo cũng có lịch sắp tới
 function buildSeed() {
   const today = new Date()
@@ -64,13 +69,39 @@ function buildSeed() {
     ],
     scheduleOverrides: {}, // key: `${ptId}_${date}_${time}` -> 'OPEN' | 'BLOCKED'
     seq: n,
+    staffAccounts: [
+      { id: 'staff_1', name: 'Nhân viên Vận hành', email: 'staff@fithub.vn', phone: '0901234567', status: 'ACTIVE', permissions: ['members', 'pts', 'plans', 'bookings', 'reports'] },
+    ],
+    employees: [
+      { id: 'EMP-01', name: 'Nguyễn Văn Staff', email: 'staff@fithub.vn', phone: '0901234567', employeeType: 'STAFF', employmentType: 'FULL_TIME', position: 'Nhân viên vận hành', status: 'ACTIVE', hourlyRate: 40000, baseSalary: 9000000 },
+      { id: 'EMP-02', name: 'Nguyễn Chí Nguyên', email: 'pt.nguyen@test.com', phone: '0909876543', employeeType: 'PT', employmentType: 'TRAINER', position: 'Personal Trainer', status: 'ACTIVE', baseSalary: 5000000, showRate: 180000 },
+    ],
+    plans: [
+      { id: 'plan-1', name: 'Gói Tiêu Chuẩn (Pro)', price: 1500000, durationDays: 30, ptSessions: 10, description: 'Gói tập luyện cơ bản kèm 10 buổi PT', status: 'ACTIVE' },
+      { id: 'plan-2', name: 'Gói Nâng Cao (VIP)', price: 3000000, durationDays: 90, ptSessions: 30, description: 'Gói toàn diện kèm 30 buổi PT', status: 'ACTIVE' },
+    ],
+    members: DEFAULT_MEMBERS,
+    ptOverrides: {}, // ptId -> { status, specialties, bio, staffNote }
+    purchases: [],
+    memberMemberships: {},
+    payrollRecords: {},
+    loyaltyThresholds: DEFAULT_THRESHOLDS,
   }
 }
 
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return JSON.parse(raw)
+    if (raw) {
+      // Gộp với dữ liệu mẫu để bản lưu cũ (thiếu employees, plans, ...) vẫn có dữ liệu
+      const saved = JSON.parse(raw)
+      const seed = buildSeed()
+      const merged = { ...seed, ...saved }
+      for (const key of ['employees', 'staffAccounts', 'plans', 'members']) {
+        if (!Array.isArray(saved[key]) || saved[key].length === 0) merged[key] = seed[key]
+      }
+      return merged
+    }
   } catch {
     // dữ liệu hỏng thì dùng dữ liệu mẫu
   }
@@ -91,10 +122,15 @@ export function AppDataProvider({ children }) {
     }
   }, [data])
 
-  // Đồng bộ giữa 2 tab (tab Member và tab PT mở cạnh nhau)
+  // Đồng bộ giữa các tab
   useEffect(() => {
     const onStorage = (e) => {
-      if (e.key === STORAGE_KEY && e.newValue) setData(JSON.parse(e.newValue))
+      if (e.key !== STORAGE_KEY || !e.newValue) return
+      try {
+        setData(JSON.parse(e.newValue))
+      } catch {
+        // bỏ qua dữ liệu lỗi
+      }
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
@@ -102,6 +138,8 @@ export function AppDataProvider({ children }) {
 
   const { membership, bookings, scheduleOverrides } = data
   const profileAvatars = data.profileAvatars || {}
+  const members = data.members || DEFAULT_MEMBERS
+  const ptOverrides = data.ptOverrides || {}
 
   const setProfileAvatar = (role, avatar) =>
     setData((current) => ({
@@ -134,14 +172,17 @@ export function AppDataProvider({ children }) {
   // ===== Thay đổi dữ liệu =====
   // Booking và số lượt PT được cập nhật trong CÙNG MỘT lần setData (tinh thần NFR-10)
   const patchBooking = (id, patch, sessionDelta = 0) =>
-    setData({
-      ...data,
-      bookings: bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)),
+    setData((curr) => ({
+      ...curr,
+      bookings: curr.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)),
       membership: {
-        ...membership,
-        remainingSessions: Math.min(membership.totalSessions, membership.remainingSessions + sessionDelta),
+        ...curr.membership,
+        remainingSessions: Math.min(
+          curr.membership.totalSessions,
+          curr.membership.remainingSessions + sessionDelta
+        ),
       },
-    })
+    }))
 
   // Member đặt lịch (UC-12). Kiểm tra lại toàn bộ lúc xác nhận (FR-18)
   const createBooking = ({ ptId, date, start, note }) => {
@@ -171,12 +212,12 @@ export function AppDataProvider({ children }) {
       note: note || '',
       status: 'PENDING',
     }
-    setData({
-      ...data,
+    setData((curr) => ({
+      ...curr,
       seq,
-      bookings: [...bookings, booking],
-      membership: { ...membership, remainingSessions: membership.remainingSessions - 1 },
-    })
+      bookings: [...curr.bookings, booking],
+      membership: { ...curr.membership, remainingSessions: curr.membership.remainingSessions - 1 },
+    }))
     return ok({ booking })
   }
 
@@ -231,20 +272,199 @@ export function AppDataProvider({ children }) {
     const next = { ...scheduleOverrides }
     for (const [key, status] of Object.entries(changes)) {
       const [date, time] = key.split('_')
-      if (findActiveBooking(CURRENT_PT_ID, date, time)) // UC-15 AF-1: kiểm tra lại ở "server"
+      if (findActiveBooking(CURRENT_PT_ID, date, time)) // UC-15 AF-1
         return fail(
           'SLOT_BOOKED',
           `Khung giờ ${time} ngày ${fmtDate(date)} đã có Member đặt lịch. Bạn cần liên hệ Admin/Staff để hỗ trợ hủy/đổi lịch trước khi đóng slot.`
         )
       next[`${CURRENT_PT_ID}_${key}`] = status
     }
-    setData({ ...data, scheduleOverrides: next })
+    setData((curr) => ({ ...curr, scheduleOverrides: next }))
     return ok()
   }
 
   const resetDemo = () => setData(buildSeed())
 
+  // ===== Staff / Admin (PHẢI nằm trong component để dùng được setData) =====
+  const saveStaffAccount = (acc) => {
+    const exists = Boolean(acc.id)
+    const newAcc = exists ? acc : { ...acc, id: `staff_${Date.now()}`, status: 'ACTIVE' }
+    setData((curr) => ({
+      ...curr,
+      staffAccounts: exists
+        ? (curr.staffAccounts || []).map((x) => (x.id === acc.id ? newAcc : x))
+        : [...(curr.staffAccounts || []), newAcc],
+      // Tài khoản Staff mới cũng xuất hiện trong danh sách nhân sự
+      employees: exists
+        ? curr.employees
+        : [
+            ...(curr.employees || []),
+            {
+              id: `EMP-${Date.now()}`, name: newAcc.name, email: newAcc.email, phone: newAcc.phone || '',
+              employeeType: 'STAFF', employmentType: 'FULL_TIME', position: 'Nhân viên vận hành',
+              status: 'ACTIVE', hourlyRate: 40000, baseSalary: 9000000,
+            },
+          ],
+    }))
+    return ok()
+  }
+
+  const updateStaffAccount = (id, patch) => {
+    setData((curr) => ({
+      ...curr,
+      staffAccounts: (curr.staffAccounts || []).map((x) => (x.id === id ? { ...x, ...patch } : x)),
+    }))
+    return ok()
+  }
+
+  const saveEmployee = (emp) => {
+    const exists = Boolean(emp.id)
+    const clean = {
+      ...emp,
+      hourlyRate: Number(emp.hourlyRate) || 0,
+      baseSalary: Number(emp.baseSalary) || 0,
+      showRate: Number(emp.showRate) || 0,
+    }
+    const newEmp = exists ? clean : { ...clean, id: `EMP-${Date.now()}` }
+    setData((curr) => ({
+      ...curr,
+      employees: exists
+        ? (curr.employees || []).map((x) => (x.id === emp.id ? newEmp : x))
+        : [...(curr.employees || []), newEmp],
+    }))
+    return ok()
+  }
+
+  const updateEmployee = (id, patch) => {
+    setData((curr) => ({
+      ...curr,
+      employees: (curr.employees || []).map((x) => (x.id === id ? { ...x, ...patch } : x)),
+    }))
+    return ok()
+  }
+
+  const savePlan = (plan) => {
+    const exists = Boolean(plan.id)
+    const clean = {
+      ...plan,
+      price: Number(plan.price) || 0, // input type=number trả về chuỗi
+      durationDays: Number(plan.durationDays) || 1,
+      ptSessions: Number(plan.ptSessions) || 0,
+    }
+    const newPlan = exists ? clean : { ...clean, id: `plan-${Date.now()}` }
+    setData((curr) => ({
+      ...curr,
+      plans: exists
+        ? (curr.plans || []).map((x) => (x.id === plan.id ? newPlan : x))
+        : [...(curr.plans || []), newPlan],
+    }))
+    return ok()
+  }
+
+  const updatePlanStatus = (id, status) => {
+    setData((curr) => ({
+      ...curr,
+      plans: (curr.plans || []).map((x) => (x.id === id ? { ...x, status } : x)),
+    }))
+    return ok()
+  }
+
+  // Hồ sơ PT do Staff chỉnh: lưu đè lên dữ liệu mockPTs
+  const updatePT = (id, patch) => {
+    setData((curr) => ({
+      ...curr,
+      ptOverrides: { ...(curr.ptOverrides || {}), [id]: { ...(curr.ptOverrides?.[id] || {}), ...patch } },
+    }))
+    return ok()
+  }
+  const getPTStatus = (id) => ptOverrides[id]?.status || 'APPROVED'
+  const getPTProfile = (id) => ptOverrides[id] || {}
+
+  // Staff hủy / đổi trạng thái booking. Hủy hộ thì hoàn lượt nếu booking còn hiệu lực
+  const staffUpdateBooking = (id, patch) => {
+    const b = bookings.find((x) => x.id === id)
+    if (!b) return fail('NOT_FOUND', 'Không tìm thấy booking.')
+    const refund = patch.status === 'CANCELLED' && ACTIVE.includes(b.status) && b.memberId === CURRENT_MEMBER.id
+    patchBooking(id, { ...patch, ...(refund ? { refunded: true } : {}) }, refund ? 1 : 0)
+    return ok()
+  }
+
+  const addMember = (m) => {
+    const newM = { id: `member-${Date.now()}`, joinedAt: toDateStr(new Date()), status: 'ACTIVE', ...m }
+    setData((curr) => ({ ...curr, members: [...(curr.members || DEFAULT_MEMBERS), newM] }))
+    return ok()
+  }
+
+  const updateMember = (id, patch) => {
+    setData((curr) => ({
+      ...curr,
+      members: (curr.members || DEFAULT_MEMBERS).map((m) => (m.id === id ? { ...m, ...patch } : m)),
+    }))
+    return ok()
+  }
+
+  const savePayrollRecord = (empId, month, record) => {
+    setData((curr) => ({
+      ...curr,
+      payrollRecords: {
+        ...(curr.payrollRecords || {}),
+        [`${empId}_${month}`]: { ...(curr.payrollRecords?.[`${empId}_${month}`] || {}), ...record },
+      },
+    }))
+    return ok()
+  }
+
+  const updateLoyaltyThresholds = (t) => {
+    const clean = { silver: Number(t.silver) || 0, gold: Number(t.gold) || 0, platinum: Number(t.platinum) || 0 }
+    setData((curr) => ({ ...curr, loyaltyThresholds: clean }))
+    return ok()
+  }
+
+  // Member đăng ký / gia hạn Membership (UC-05). Thanh toán ghi nhận thủ công hoặc giả lập (ngoài phạm vi cổng thanh toán)
+  // mode: 'extend' = gia hạn cộng dồn, 'replace' = đổi sang gói mới
+  const registerMembership = (planId, method, { mode = 'replace' } = {}) => {
+    const plan = (data.plans || []).find((p) => p.id === planId)
+    if (!plan) return fail('PLAN_NOT_FOUND', 'Không tìm thấy gói tập.')
+    if (plan.status === 'INACTIVE') return fail('PLAN_INACTIVE', 'Gói tập này đã ngừng áp dụng.')
+    if (!method) return fail('METHOD_REQUIRED', 'Vui lòng chọn phương thức thanh toán.')
+
+    const today = toDateStr(new Date())
+    const stillActive = membership.status === 'ACTIVE' && membership.endDate >= today
+    const extend = stillActive && mode === 'extend'
+    const duration = Number(plan.durationDays) || 0
+    const sessions = Number(plan.ptSessions) || 0
+
+    const startDate = extend ? membership.startDate : today
+    const baseEnd = extend ? membership.endDate : today
+    const next = {
+      planName: plan.name,
+      status: 'ACTIVE',
+      startDate,
+      endDate: toDateStr(addDays(new Date(`${baseEnd}T00:00:00`), duration)),
+      remainingSessions: (extend ? membership.remainingSessions : 0) + sessions,
+      totalSessions: (extend ? membership.totalSessions : 0) + sessions,
+    }
+    const purchase = {
+      id: `PAY-${Date.now()}`,
+      memberId: CURRENT_MEMBER.id,
+      planId: plan.id,
+      itemName: plan.name,
+      amount: Number(plan.price) || 0,
+      method,
+      status: 'PAID',
+      paidAt: today,
+    }
+    setData((curr) => ({
+      ...curr,
+      membership: next,
+      memberMemberships: { ...(curr.memberMemberships || {}), [CURRENT_MEMBER.id]: next },
+      purchases: [...(curr.purchases || []), purchase],
+    }))
+    return ok({ purchase, membership: next, extended: extend })
+  }
+
   const value = {
+    registerMembership,
     membership,
     bookings,
     profileAvatars,
@@ -260,6 +480,28 @@ export function AppDataProvider({ children }) {
     completeBooking,
     saveSchedule,
     resetDemo,
+    staffAccounts: data.staffAccounts || [],
+    employees: data.employees || [],
+    plans: data.plans || [],
+    purchases: data.purchases || [],
+    memberMemberships: data.memberMemberships || {},
+    payrollRecords: data.payrollRecords || {},
+    loyaltyThresholds: data.loyaltyThresholds || DEFAULT_THRESHOLDS,
+    members,
+    saveStaffAccount,
+    updateStaffAccount,
+    saveEmployee,
+    updateEmployee,
+    savePlan,
+    updatePlanStatus,
+    updatePT,
+    getPTStatus,
+    getPTProfile,
+    staffUpdateBooking,
+    addMember,
+    updateMember,
+    savePayrollRecord,
+    updateLoyaltyThresholds,
   }
 
   return createElement(AppDataContext.Provider, { value }, children)

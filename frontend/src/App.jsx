@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom'
 import { AppDataProvider } from './context/AppDataContext'
 import NavigateBar from './components/NavigateBar'
+import ApiHealthStatus from './components/ApiHealthStatus'
 
 // auth
 import LoginPage from './pages/auth/LoginPage'
@@ -13,13 +14,41 @@ import PTDetail from './pages/member/PT_Detail'
 import ThreeStepBooking from './pages/member/Three_Step_Booking'
 import MyBooking from './pages/member/My_Booking'
 import TrainingPackList from './pages/member/Training_Pack_List'
-import MemberDashboard from './pages/member/MemberDashboard' 
-
+import MemberDashboard from './pages/member/MemberDashboard'
 
 // PT
 import PTBookings from './pages/pt/PT_Bookings'
 import PTSchedule from './pages/pt/PT_Schedule'
 import PTDashboard from './pages/pt/PT_Dashboard'
+// Admin, Staff
+import AdminDashboard from './pages/admin/AdminDashboard'
+import StaffDashboard from './pages/staff/StaffDashboard'
+
+// Khung nền sáng + căn lề + thanh đầu trang cho trang Admin
+function AdminShell({ children }) {
+  const logout = () => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('role')
+    localStorage.removeItem('staffId')
+    window.location.assign('/login')
+  }
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800" style={{ background: '#f8fafc', color: '#1e293b' }}>
+      <header className="border-b border-slate-200 bg-white" style={{ background: '#fff', borderBottom: '1px solid #e2e8f0' }}>
+        <div style={{ maxWidth: 1440, margin: '0 auto', padding: '12px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 800, color: '#0f172a' }}>
+            <span style={{ display: 'grid', placeItems: 'center', width: 32, height: 32, borderRadius: 10, background: '#7c3aed', color: '#fff' }}>F</span>
+            FitHub Center <span style={{ fontSize: 12, fontWeight: 700, color: '#7c3aed' }}>· ADMIN</span>
+          </div>
+          <button onClick={logout} style={{ borderRadius: 10, border: '1px solid #e2e8f0', background: '#fff', color: '#334155', padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            Đăng xuất
+          </button>
+        </div>
+      </header>
+      <main style={{ padding: '32px 32px 96px' }}>{children}</main>
+    </div>
+  )
+}
 
 // Layout cho các trang cần đăng nhập: có thanh điều hướng
 function MainLayout() {
@@ -41,6 +70,9 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
 
+          {/* Admin & Staff */}
+          <Route path="/admin" element={<AdminShell><AdminDashboard /></AdminShell>} />
+          <Route path="/staff" element={<StaffDashboard />} />
           <Route element={<MainLayout />}>
             {/* Member */}
             <Route path="/plans" element={<PlansPage />} />
@@ -51,7 +83,6 @@ export default function App() {
             <Route path="/packs" element={<TrainingPackList />} />
             <Route path="/member-dashboard" element={<MemberDashboard />} />
 
-
             {/* PT */}
             <Route path="/pt/dashboard" element={<PTDashboard />} />
             <Route path="/pt/bookings" element={<PTBookings />} />
@@ -60,6 +91,11 @@ export default function App() {
 
           <Route path="*" element={<div style={{ color: '#fff', padding: 40 }}>404 - Không tìm thấy trang</div>} />
         </Routes>
+
+        {/* Chỉ báo trạng thái API server, hiện ở mọi trang (góc dưới bên trái) */}
+        <div style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 90 }}>
+          <ApiHealthStatus />
+        </div>
       </BrowserRouter>
     </AppDataProvider>
   )
