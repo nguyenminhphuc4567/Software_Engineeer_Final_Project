@@ -20,7 +20,6 @@ export default function PurchaseHistory() {
     <div className="fb-shell">
       <header className="fb-page-header">
         <div><p className="fb-eyebrow">MEMBER SPACE <span>•</span> TÀI CHÍNH</p><h1>Lịch sử mua hàng</h1><p className="fb-subtitle">Theo dõi các giao dịch, số tiền đã thanh toán và thời hạn tập luyện.</p></div>
-        <span className="fb-header-mark">₫</span>
       </header>
 
       <section className="grid gap-4 md:grid-cols-3" style={{ marginTop: 22 }}>

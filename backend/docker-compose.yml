@@ -1,21 +1,24 @@
-# Chạy PostgreSQL cho dev:  docker compose up -d
+# Bật PostgreSQL khớp application.properties:  docker compose up -d
+# Dừng: docker compose down     Xóa luôn dữ liệu (cần khi Flyway báo checksum mismatch): docker compose down -v
 services:
   db:
     image: postgres:16
     container_name: fitness-db
     environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
       POSTGRES_DB: fitness
-      POSTGRES_USER: ${DB_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
     ports:
       - "5432:5432"
     volumes:
-      - fitness-pgdata:/var/lib/postgresql/data
+      - fitness-data:/var/lib/postgresql/data
+      # Chạy 1 lần khi tạo volume: tạo thêm DB fitness_test cho các test
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/01-test-db.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d fitness"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fitness"]
       interval: 5s
       timeout: 3s
       retries: 10
 
 volumes:
-  fitness-pgdata:
+  fitness-data:
