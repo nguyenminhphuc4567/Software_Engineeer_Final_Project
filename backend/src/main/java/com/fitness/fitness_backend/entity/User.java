@@ -1,6 +1,6 @@
 package com.fitness.fitness_backend.entity;
-
 import java.time.Instant;
+import java.time.OffsetDateTime;
 
 import org.hibernate.annotations.CreationTimestamp;
 
