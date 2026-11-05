@@ -189,7 +189,7 @@ export default function ThreeStepBooking() {
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <div className="slot-legend" style={{ marginBottom: 0 }}>
-              <div className="legend-item"><div className="legend-color" style={{ background: '#22c55e' }}></div><span>Còn trống</span></div>
+              <div className="legend-item"><div className="legend-color" style={{ background: 'var(--brand-500)' }}></div><span>Còn trống</span></div>
               <div className="legend-item"><div className="legend-color" style={{ background: '#eab308' }}></div><span>Lịch của bạn</span></div>
               <div className="legend-item"><div className="legend-color" style={{ background: '#ef4444' }}></div><span>Bận / đã qua</span></div>
             </div>

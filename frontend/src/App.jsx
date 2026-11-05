@@ -1,7 +1,8 @@
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { AppDataProvider } from './context/AppDataContext'
 import NavigateBar from './components/NavigateBar'
 import ApiHealthStatus from './components/ApiHealthStatus'
+import GymShowcase from './components/GymShowcase'
 
 // auth
 import LoginPage from './pages/auth/LoginPage'
@@ -25,7 +26,7 @@ import PTDashboard from './pages/pt/PT_Dashboard'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import StaffDashboard from './pages/staff/StaffDashboard'
 
-// Khung nền tối đồng bộ + thanh đầu trang cho trang Admin (FitHub Dark & Emerald)
+// Khung nền sáng + căn lề + thanh đầu trang cho trang Admin
 function AdminShell({ children }) {
   const logout = () => {
     localStorage.removeItem('token')
@@ -34,33 +35,31 @@ function AdminShell({ children }) {
     window.location.assign('/login')
   }
   return (
-    <div className="min-h-screen bg-[#080d1a] text-slate-100">
-      <header className="sticky top-0 z-40 border-b border-slate-800 bg-slate-900/90 backdrop-blur-md">
-        <div style={{ maxWidth: 1440, margin: '0 auto', padding: '14px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontWeight: 800, color: '#ffffff' }}>
-            <span style={{ display: 'grid', placeItems: 'center', width: 34, height: 34, borderRadius: 10, background: '#10b981', color: '#090d16', fontWeight: 900, fontSize: 18 }}>F</span>
-            <span style={{ letterSpacing: '-0.02em', fontSize: 18 }}>fithub<span style={{ color: '#10b981' }}>.</span></span>
-            <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: 'rgba(16, 185, 129, 0.12)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.25)' }}>ADMIN WORKSPACE</span>
+    <div className="min-h-screen bg-slate-50 text-slate-800" style={{ background: '#f8fafc', color: '#1e293b' }}>
+      <header className="border-b border-slate-200 bg-white" style={{ background: '#fff', borderBottom: '1px solid #e2e8f0' }}>
+        <div style={{ maxWidth: 1440, margin: '0 auto', padding: '12px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 800, color: '#0f172a' }}>
+            <span style={{ display: 'grid', placeItems: 'center', width: 32, height: 32, borderRadius: 10, background: '#7c3aed', color: '#fff' }}>F</span>
+            FitHub Center <span style={{ fontSize: 12, fontWeight: 700, color: '#7c3aed' }}>· ADMIN</span>
           </div>
-          <button
-            onClick={logout}
-            style={{ borderRadius: 10, border: '1px solid #334155', background: '#1e293b', color: '#cbd5e1', padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', transition: '0.2s' }}
-          >
+          <button onClick={logout} style={{ borderRadius: 10, border: '1px solid #e2e8f0', background: '#fff', color: '#334155', padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             Đăng xuất
           </button>
         </div>
       </header>
-      <main style={{ padding: '32px 32px 96px', maxWidth: 1440, margin: '0 auto' }}>{children}</main>
+      <main style={{ padding: '32px 32px 96px' }}>{children}</main>
     </div>
   )
 }
 
 // Layout cho các trang cần đăng nhập: có thanh điều hướng
 function MainLayout() {
+  const { pathname } = useLocation()
   if (!localStorage.getItem('token')) return <Navigate to="/login" replace />
   return (
     <>
       <NavigateBar />
+      <GymShowcase key={pathname} />
       <Outlet />
     </>
   )

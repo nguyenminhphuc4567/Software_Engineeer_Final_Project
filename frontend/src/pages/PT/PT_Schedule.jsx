@@ -108,7 +108,7 @@ export default function PTSchedule() {
       </div>
 
       <div className="slot-legend">
-        <div className="legend-item"><div className="legend-color" style={{ background: '#22c55e' }}></div><span>Trống</span></div>
+        <div className="legend-item"><div className="legend-color" style={{ background: 'var(--brand-500)' }}></div><span>Trống</span></div>
         <div className="legend-item"><div className="legend-color" style={{ background: '#eab308' }}></div><span>Đã có Member đặt</span></div>
         <div className="legend-item"><div className="legend-color" style={{ background: '#ef4444' }}></div><span>Bận / nghỉ</span></div>
       </div>

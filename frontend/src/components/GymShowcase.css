@@ -1,0 +1,14 @@
+.gym-showcase-wrap{width:100%;margin:0 0 20px}
+.gym-showcase{position:relative;height:clamp(150px,22vw,230px);border-radius:22px;overflow:hidden;border:1px solid var(--slate-800,#e2ded6);background:#1b1a18;isolation:isolate}
+.gym-slide{position:absolute;inset:0;opacity:0;transform:scale(1.04);transition:opacity .9s ease,transform 6s ease-out}
+.gym-slide.is-active{opacity:1;transform:scale(1)}
+.gym-slide svg,.gym-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.gym-slide::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,10,10,.72) 0%,rgba(10,10,10,.25) 55%,rgba(10,10,10,0) 100%)}
+.gym-caption{position:absolute;left:clamp(16px,3vw,32px);bottom:clamp(14px,3vw,28px);z-index:2;color:#fff;max-width:min(460px,70%)}
+.gym-caption small{display:block;font-size:11px;font-weight:800;letter-spacing:.16em;color:#ffb27a;margin-bottom:4px}
+.gym-caption strong{display:block;font-size:clamp(18px,2.6vw,28px);font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.gym-caption span{display:block;margin-top:4px;font-size:clamp(11px,1.3vw,13px);color:rgba(255,255,255,.82)}
+.gym-dots{position:absolute;right:16px;bottom:14px;z-index:3;display:flex;gap:7px}
+.gym-dots button{width:8px;height:8px;border-radius:99px;border:0;padding:0;cursor:pointer;background:rgba(255,255,255,.45);transition:all .25s}
+.gym-dots button.is-active{width:24px;background:#fff}
+@media (prefers-reduced-motion:reduce){.gym-slide{transition:opacity .01s;transform:none}}

@@ -233,7 +233,7 @@ export default function StaffDashboard() {
     )
 
   return (
-    <main className="min-h-screen bg-[#080d1a] px-4 py-8 text-slate-100 md:px-8">
+    <main className="min-h-screen bg-[var(--slate-950)] px-4 py-8 text-slate-100 md:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
         {/* Header với thương hiệu FitHub và Đăng xuất */}
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-6">
