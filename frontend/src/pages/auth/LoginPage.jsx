@@ -207,7 +207,7 @@ export default function LoginPage() {
     'w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/30'
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#070707] text-white">
+    <div className="relative min-h-screen overflow-hidden bg-[var(--slate-950)] text-white">
       {/* Ánh sáng nền */}
       <div className="pointer-events-none absolute -left-40 top-20 h-96 w-96 rounded-full bg-emerald-500/15 blur-[120px]" />
       <div className="pointer-events-none absolute -right-32 bottom-0 h-96 w-96 rounded-full bg-teal-400/10 blur-[120px]" />
