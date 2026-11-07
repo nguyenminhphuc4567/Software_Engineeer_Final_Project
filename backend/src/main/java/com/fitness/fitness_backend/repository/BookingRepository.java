@@ -3,13 +3,20 @@ package com.fitness.fitness_backend.repository;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.fitness.fitness_backend.entity.Booking;
 import com.fitness.fitness_backend.entity.BookingStatus;
+
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
@@ -35,8 +42,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 			select b from Booking b
 			where b.pt.id = :ptId
 			  and b.status in (
-			        com.fitness.fitness_backend.entity.BookingStatus.PENDING,
-			        com.fitness.fitness_backend.entity.BookingStatus.CONFIRMED)
+					com.fitness.fitness_backend.entity.BookingStatus.PENDING,
+					com.fitness.fitness_backend.entity.BookingStatus.CONFIRMED)
 			  and b.startTime < :endTime
 			  and b.endTime > :startTime
 			  and (:excludeId is null or b.id <> :excludeId)
@@ -52,8 +59,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 			select b from Booking b
 			where b.member.id = :memberId
 			  and b.status in (
-			        com.fitness.fitness_backend.entity.BookingStatus.PENDING,
-			        com.fitness.fitness_backend.entity.BookingStatus.CONFIRMED)
+					com.fitness.fitness_backend.entity.BookingStatus.PENDING,
+					com.fitness.fitness_backend.entity.BookingStatus.CONFIRMED)
 			  and b.startTime < :endTime
 			  and b.endTime > :startTime
 			  and (:excludeId is null or b.id <> :excludeId)
@@ -63,4 +70,15 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 			@Param("startTime") OffsetDateTime startTime,
 			@Param("endTime") OffsetDateTime endTime,
 			@Param("excludeId") Long excludeId);
+
+	/**
+	 * Khóa dòng booking trước khi hủy/đổi trạng thái, tránh hai staff cùng hủy một booking
+	 * rồi cùng hoàn buổi. Thứ tự khóa khi hủy: booking rồi membership (createBooking khóa slot rồi
+	 * membership), hai chuỗi không tạo vòng chờ nên không deadlock.
+	 */
+	@Transactional
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+	@Query("select b from Booking b where b.id = :id")
+	Optional<Booking> findByIdForUpdate(@Param("id") Long id);
 }
