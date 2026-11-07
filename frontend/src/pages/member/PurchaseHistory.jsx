@@ -5,6 +5,8 @@ import '../../styles/fithub-improvements.css'
 
 const money = (value) => `${Number(value || 0).toLocaleString('vi-VN')} ₫`
 const statusText = { PAID: 'Đã thanh toán', PENDING: 'Chờ thanh toán', REFUNDED: 'Đã hoàn tiền' }
+// Xanh lá = đã thanh toán, vàng = chờ thanh toán, đỏ = đã hoàn tiền (màu định nghĩa trong styles/theme.css)
+const statusClass = { PAID: 'status-chip--paid', PENDING: 'status-chip--pending', REFUNDED: 'status-chip--refunded' }
 
 export default function PurchaseHistory() {
   const { purchases, membership, memberMemberships } = useAppData()
@@ -20,6 +22,7 @@ export default function PurchaseHistory() {
     <div className="fb-shell">
       <header className="fb-page-header">
         <div><p className="fb-eyebrow">MEMBER SPACE <span>•</span> TÀI CHÍNH</p><h1>Lịch sử mua hàng</h1><p className="fb-subtitle">Theo dõi các giao dịch, số tiền đã thanh toán và thời hạn tập luyện.</p></div>
+        
       </header>
 
       <section className="grid gap-4 md:grid-cols-3" style={{ marginTop: 22 }}>
@@ -50,7 +53,7 @@ export default function PurchaseHistory() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[650px] text-left text-sm text-slate-200">
             <thead><tr className="border-b border-slate-700 text-xs text-slate-400"><th className="p-3">Mã giao dịch</th><th>Dịch vụ</th><th>Ngày</th><th>Phương thức</th><th>Số tiền</th><th>Trạng thái</th></tr></thead>
-            <tbody>{visible.map((p) => <tr key={p.id} className="border-b border-slate-800"><td className="p-3 font-mono text-xs">{p.id}</td><td>{p.itemName}</td><td>{fmtDate(p.paidAt)}</td><td>{p.method}</td><td className="font-semibold">{money(p.amount)}</td><td><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${p.status === 'PAID' ? 'bg-emerald-900/60 text-emerald-300' : p.status === 'REFUNDED' ? 'bg-rose-900/60 text-rose-300' : 'bg-amber-900/60 text-amber-300'}`}>{statusText[p.status] || p.status}</span></td></tr>)}</tbody>
+            <tbody>{visible.map((p) => <tr key={p.id} className="border-b border-slate-800"><td className="p-3 font-mono text-xs">{p.id}</td><td>{p.itemName}</td><td>{fmtDate(p.paidAt)}</td><td>{p.method}</td><td className="font-semibold">{money(p.amount)}</td><td><span className={`status-chip ${statusClass[p.status] || ''}`}>{statusText[p.status] || p.status}</span></td></tr>)}</tbody>
           </table>
           {!visible.length && <p className="py-10 text-center text-sm text-slate-400">Chưa có giao dịch phù hợp.</p>}
         </div>
