@@ -1,14 +1,16 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { mockPTs } from '../data/mockPTs'
 import { useAppData, CURRENT_PT_ID, CURRENT_MEMBER } from '../context/AppDataContext'
+import { useAuth } from '../context/AuthContext'
 import ProfileAvatar from './ProfileAvatar'
 
 function NavigateBar() {
   const location = useLocation()
   const navigate = useNavigate()
   const { membership, bookings, resetDemo } = useAppData()
+  const { user, logout } = useAuth()
 
-  const role = localStorage.getItem('role') || 'MEMBER'
+  const role = user?.role || 'MEMBER' // role lấy từ phiên đã xác thực với server
   const pendingCount = bookings.filter((b) => b.ptId === CURRENT_PT_ID && b.status === 'PENDING').length
   const ptName = mockPTs.find((p) => p.id === CURRENT_PT_ID)?.name
   const profileName = role === 'PT' ? ptName : CURRENT_MEMBER.name
@@ -32,10 +34,9 @@ function NavigateBar() {
   const home = role === 'PT' ? '/pt/dashboard' : '/member-dashboard'
 
   const handleLogout = () => {
-    // FR-03: hủy phiên làm việc ngay
-    localStorage.removeItem('token')
-    localStorage.removeItem('role')
-    navigate('/login')
+    // FR-03: hủy phiên làm việc ngay (xóa token, role và danh tính)
+    logout()
+    navigate('/login', { replace: true })
   }
 
   const handleReset = () => {

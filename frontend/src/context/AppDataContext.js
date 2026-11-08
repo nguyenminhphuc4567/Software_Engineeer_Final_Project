@@ -1,11 +1,13 @@
 import { createContext, useContext, useState, useEffect, createElement } from 'react'
 import { mockPTs } from '../data/mockPTs'
 import { addDays, toDateStr, slotEnd, toDateTime, isPast, fmtDate, defaultSlotStatus } from '../utils/datetime'
+import { CURRENT_MEMBER } from './identity'
+import { useMembership } from './MembershipContext'
 
 const STORAGE_KEY = 'fithub_data_v1'
 
-// Người dùng giả đang đăng nhập. Khi có backend sẽ lấy từ token
-export const CURRENT_MEMBER = { id: 'member-1', name: 'Nguyễn Văn A' }
+// Danh tính lấy từ phiên đăng nhập thật (token). Object được AuthContext cập nhật, xem context/identity.js
+export { CURRENT_MEMBER }
 export const CURRENT_PT_ID = 1 // Nguyễn Chí Nguyên
 
 // Quy tắc hủy lịch. SRS đang mâu thuẫn (BR-14 so với FR-22/UC-14), nhóm cần chốt:
@@ -22,6 +24,8 @@ const DEFAULT_MEMBERS = [
   { id: 'member-1', name: 'Nguyễn Văn A', email: 'member@test.com', phone: '0901234567', status: 'ACTIVE', joinedAt: '2026-01-01' },
 ]
 const DEFAULT_THRESHOLDS = { silver: 5000000, gold: 15000000, platinum: 30000000 }
+
+const DEMO_MEMBER = { id: 'member-1', name: 'Nguyễn Văn A' }
 
 // Dữ liệu mẫu, ngày tính theo hôm nay để lúc nào demo cũng có lịch sắp tới
 function buildSeed() {
@@ -48,21 +52,15 @@ function buildSeed() {
   }
 
   return {
-    membership: {
-      planName: 'Gói Tiêu Chuẩn (Pro)',
-      status: 'ACTIVE',
-      startDate: day(-20),
-      endDate: day(70),
-      remainingSessions: 8,
-      totalSessions: 10,
-    },
+    // membership và purchases không còn nằm ở đây: lấy từ API (MembershipContext)
+    sessionDeltas: {}, // memberId -> số buổi PT đã trừ/hoàn bởi luồng đặt lịch demo (chưa nối API booking)
     bookings: [
-      make(1, CURRENT_MEMBER.id, CURRENT_MEMBER.name, day(1), '09:00', 'CONFIRMED', {
+      make(1, DEMO_MEMBER.id, DEMO_MEMBER.name, day(1), '09:00', 'CONFIRMED', {
         note: 'Tập trung siết cơ bụng và ngực',
         message: 'Nhớ mang khăn tập nhé!',
       }),
-      make(2, CURRENT_MEMBER.id, CURRENT_MEMBER.name, day(2), '14:00', 'PENDING', { note: 'Giãn cơ cổ vai gáy' }),
-      make(1, CURRENT_MEMBER.id, CURRENT_MEMBER.name, day(-7), '08:30', 'COMPLETED', { note: 'Cardio cường độ cao' }),
+      make(2, DEMO_MEMBER.id, DEMO_MEMBER.name, day(2), '14:00', 'PENDING', { note: 'Giãn cơ cổ vai gáy' }),
+      make(1, DEMO_MEMBER.id, DEMO_MEMBER.name, day(-7), '08:30', 'COMPLETED', { note: 'Cardio cường độ cao' }),
       make(1, 'member-2', 'Trần Thị B', day(1), '14:00', 'PENDING'),
       make(1, 'member-3', 'Lê Minh C', day(2), '10:00', 'PENDING', { note: 'Cardio giảm cân' }),
       make(1, 'member-4', 'Phạm Quốc D', day(-1), '08:00', 'CONFIRMED', { note: 'Bài ngực và tay sau' }),
@@ -82,8 +80,6 @@ function buildSeed() {
     ],
     members: DEFAULT_MEMBERS,
     ptOverrides: {}, // ptId -> { status, specialties, bio, staffNote }
-    purchases: [],
-    memberMemberships: {},
     payrollRecords: {},
     loyaltyThresholds: DEFAULT_THRESHOLDS,
   }
@@ -97,6 +93,7 @@ function load() {
       const saved = JSON.parse(raw)
       const seed = buildSeed()
       const merged = { ...seed, ...saved }
+      delete merged.membership; delete merged.purchases; delete merged.memberMemberships // dữ liệu cũ, nay lấy từ API
       for (const key of ['employees', 'staffAccounts', 'plans', 'members']) {
         if (!Array.isArray(saved[key]) || saved[key].length === 0) merged[key] = seed[key]
       }
@@ -136,7 +133,14 @@ export function AppDataProvider({ children }) {
     return () => window.removeEventListener('storage', onStorage)
   }, [])
 
-  const { membership, bookings, scheduleOverrides } = data
+  const { bookings, scheduleOverrides } = data
+  const { legacy: apiMembership, register: apiRegister, purchases: apiPurchases } = useMembership()
+  const sessionDelta = (data.sessionDeltas || {})[CURRENT_MEMBER.id] || 0
+  // Gói và ngày hiệu lực do server quyết định; lượt PT trừ cục bộ của luồng đặt lịch demo cộng thêm vào
+  const membership = {
+    ...apiMembership,
+    remainingSessions: Math.max(0, Math.min(apiMembership.totalSessions, apiMembership.remainingSessions + sessionDelta)),
+  }
   const profileAvatars = data.profileAvatars || {}
   const members = data.members || DEFAULT_MEMBERS
   const ptOverrides = data.ptOverrides || {}
@@ -171,18 +175,16 @@ export function AppDataProvider({ children }) {
 
   // ===== Thay đổi dữ liệu =====
   // Booking và số lượt PT được cập nhật trong CÙNG MỘT lần setData (tinh thần NFR-10)
-  const patchBooking = (id, patch, sessionDelta = 0) =>
-    setData((curr) => ({
-      ...curr,
-      bookings: curr.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)),
-      membership: {
-        ...curr.membership,
-        remainingSessions: Math.min(
-          curr.membership.totalSessions,
-          curr.membership.remainingSessions + sessionDelta
-        ),
-      },
-    }))
+  const addDelta = (deltas, memberId, n) => (n ? { ...deltas, [memberId]: Math.min(0, (deltas[memberId] || 0) + n) } : deltas)
+  const patchBooking = (id, patch, delta = 0) =>
+    setData((curr) => {
+      const owner = curr.bookings.find((b) => b.id === id)?.memberId
+      return {
+        ...curr,
+        bookings: curr.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)),
+        sessionDeltas: owner ? addDelta(curr.sessionDeltas || {}, owner, delta) : curr.sessionDeltas,
+      }
+    })
 
   // Member đặt lịch (UC-12). Kiểm tra lại toàn bộ lúc xác nhận (FR-18)
   const createBooking = ({ ptId, date, start, note }) => {
@@ -216,7 +218,7 @@ export function AppDataProvider({ children }) {
       ...curr,
       seq,
       bookings: [...curr.bookings, booking],
-      membership: { ...curr.membership, remainingSessions: curr.membership.remainingSessions - 1 },
+      sessionDeltas: addDelta(curr.sessionDeltas || {}, CURRENT_MEMBER.id, -1),
     }))
     return ok({ booking })
   }
@@ -420,47 +422,17 @@ export function AppDataProvider({ children }) {
     return ok()
   }
 
-  // Member đăng ký / gia hạn Membership (UC-05). Thanh toán ghi nhận thủ công hoặc giả lập (ngoài phạm vi cổng thanh toán)
-  // mode: 'extend' = gia hạn cộng dồn, 'replace' = đổi sang gói mới
-  const registerMembership = (planId, method, { mode = 'replace' } = {}) => {
-    const plan = (data.plans || []).find((p) => p.id === planId)
-    if (!plan) return fail('PLAN_NOT_FOUND', 'Không tìm thấy gói tập.')
-    if (plan.status === 'INACTIVE') return fail('PLAN_INACTIVE', 'Gói tập này đã ngừng áp dụng.')
-    if (!method) return fail('METHOD_REQUIRED', 'Vui lòng chọn phương thức thanh toán.')
-
-    const today = toDateStr(new Date())
-    const stillActive = membership.status === 'ACTIVE' && membership.endDate >= today
-    const extend = stillActive && mode === 'extend'
-    const duration = Number(plan.durationDays) || 0
-    const sessions = Number(plan.ptSessions) || 0
-
-    const startDate = extend ? membership.startDate : today
-    const baseEnd = extend ? membership.endDate : today
-    const next = {
-      planName: plan.name,
-      status: 'ACTIVE',
-      startDate,
-      endDate: toDateStr(addDays(new Date(`${baseEnd}T00:00:00`), duration)),
-      remainingSessions: (extend ? membership.remainingSessions : 0) + sessions,
-      totalSessions: (extend ? membership.totalSessions : 0) + sessions,
+  // Member đăng ký / gia hạn Membership (UC-05): gọi API, server tính ngày hiệu lực, số buổi và hóa đơn.
+  // mode: 'extend' | 'replace'. Trả về { ok, ... } hoặc { ok:false, message, fieldErrors } như các hàm khác.
+  const METHOD_CODE = { 'Tiền mặt tại quầy': 'CASH', 'Chuyển khoản ngân hàng': 'TRANSFER', 'Thẻ / Ví điện tử (giả lập)': 'SIMULATED' }
+  const registerMembership = async (planId, method, { mode = 'replace' } = {}) => {
+    try {
+      const res = await apiRegister(planId, mode.toUpperCase(), METHOD_CODE[method] || method)
+      setData((curr) => ({ ...curr, sessionDeltas: { ...(curr.sessionDeltas || {}), [CURRENT_MEMBER.id]: 0 } }))
+      return ok(res)
+    } catch (e) {
+      return fail(e.status || 'ERROR', e.message)
     }
-    const purchase = {
-      id: `PAY-${Date.now()}`,
-      memberId: CURRENT_MEMBER.id,
-      planId: plan.id,
-      itemName: plan.name,
-      amount: Number(plan.price) || 0,
-      method,
-      status: 'PAID',
-      paidAt: today,
-    }
-    setData((curr) => ({
-      ...curr,
-      membership: next,
-      memberMemberships: { ...(curr.memberMemberships || {}), [CURRENT_MEMBER.id]: next },
-      purchases: [...(curr.purchases || []), purchase],
-    }))
-    return ok({ purchase, membership: next, extended: extend })
   }
 
   const value = {
@@ -483,8 +455,8 @@ export function AppDataProvider({ children }) {
     staffAccounts: data.staffAccounts || [],
     employees: data.employees || [],
     plans: data.plans || [],
-    purchases: data.purchases || [],
-    memberMemberships: data.memberMemberships || {},
+    purchases: apiPurchases,
+    memberMemberships: {}, // giữ khóa để màn Admin cũ không lỗi; dữ liệu thật nằm ở API
     payrollRecords: data.payrollRecords || {},
     loyaltyThresholds: data.loyaltyThresholds || DEFAULT_THRESHOLDS,
     members,

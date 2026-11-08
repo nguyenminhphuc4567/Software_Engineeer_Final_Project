@@ -1,0 +1,71 @@
+const { chromium } = require('/opt/npm-tools/node_modules/playwright')
+let fails = 0
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++ }
+;(async () => {
+  const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 1300, height: 900 } })
+  const errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => m.type() === 'error' && errs.push(m.text()))
+  const T = (t) => pg.getByText(t).first()
+  await pg.goto('http://localhost:5173/register')
+  // 1. bỏ qua kiểm tra FE bằng cách ép lỗi server: email trùng
+  await pg.fill('input[placeholder="Nguyễn Văn A"]', 'Trần Thị Mới'); await pg.fill('input[type=tel]', '0911222333')
+  await pg.fill('input[type=email]', 'member1@fithub.vn'); await pg.fill('input[type=password]', 'Password9')
+  await pg.click('button[type=submit]'); await pg.waitForSelector('text=Email này đã được đăng ký')
+  ok(true, 'Đăng ký trùng email: hiện lỗi theo trường từ server')
+  await pg.fill('input[type=email]', 'moi@fithub.vn'); await pg.click('button[type=submit]')
+  await pg.waitForSelector('text=Đăng ký thành công'); ok(true, 'Đăng ký thành công')
+  await pg.waitForURL('**/login'); await pg.waitForSelector('text=Hãy đăng nhập bằng tài khoản vừa tạo')
+  ok(true, 'Chuyển về login kèm thông báo')
+  // 2. sai mật khẩu
+  await pg.fill('#identifier', 'moi@fithub.vn'); await pg.fill('#password', 'Sai12345'); await pg.click('button[type=submit]')
+  await pg.waitForSelector('text=Thông tin đăng nhập không chính xác'); ok(true, 'Sai mật khẩu: lỗi dễ hiểu')
+  await pg.fill('#password', 'Password9'); await pg.click('button[type=submit]')
+  await pg.waitForURL('**/member-dashboard'); ok(await T('Chào bạn, Mới').isVisible(), 'Danh tính lấy từ phiên: "Chào bạn, Mới"')
+  await T('Chưa có gói hội viên').waitFor(); ok(await T('Chưa có gói hội viên').isVisible(), 'Dashboard hiển thị trạng thái chưa có gói')
+  ok((await pg.evaluate(() => localStorage.getItem('token'))) === 'tok-100', 'Token do server cấp được lưu')
+  // 3. plans
+  await pg.click('a[href="/plans"]'); await pg.waitForSelector('text=Gói Tiêu Chuẩn')
+  ok(await pg.locator('.plan-card').count() === 3, 'Danh sách 3 gói từ API')
+  await pg.selectOption('select[aria-label="Lọc theo giá"]', 'under1m'); await pg.waitForFunction(() => document.querySelectorAll('.plan-card').length === 1)
+  ok(true, 'Lọc giá <1tr chạy qua server: còn 1 gói')
+  await pg.selectOption('select[aria-label="Lọc theo giá"]', 'ALL'); await pg.selectOption('select[aria-label="Lọc theo thời hạn"]', '90')
+  await pg.waitForFunction(() => document.querySelectorAll('.plan-card').length === 1); ok(true, 'Lọc thời hạn 90 ngày: còn 1 gói')
+  await pg.selectOption('select[aria-label="Lọc theo thời hạn"]', 'ALL'); await pg.waitForFunction(() => document.querySelectorAll('.plan-card').length === 3)
+  // 4. đăng ký
+  await pg.locator('.plan-card', { hasText: 'Gói Tiêu Chuẩn' }).getByRole('button').click()
+  await pg.getByRole('button', { name: 'Đăng ký gói này' }).click(); await pg.getByRole('button', { name: /Thanh toán & Xác nhận/ }).click()
+  await pg.waitForSelector('text=Đăng ký thành công!'); ok(true, 'Đăng ký gói thành công (hiển thị mã giao dịch)')
+  ok(await T('INV-').isVisible(), 'Hiện mã giao dịch từ server')
+  await pg.getByRole('button', { name: 'Hoàn tất' }).click()
+  ok(await pg.locator('.membership-banner').getByText('Đang hoạt động').isVisible(), 'Banner gói: Đang hoạt động')
+  // gia hạn cộng dồn
+  await pg.locator('.plan-card', { hasText: 'Gói Cơ Bản' }).getByRole('button').click()
+  await pg.getByRole('button', { name: 'Đăng ký gói này' }).click(); ok(await T('Gia hạn (cộng dồn)').isVisible(), 'Có lựa chọn gia hạn/đổi gói khi đang ACTIVE')
+  await pg.getByRole('button', { name: /Thanh toán & Xác nhận/ }).click(); await pg.waitForSelector('text=Đã gia hạn')
+  ok(await T('12 buổi').isVisible(), 'Gia hạn cộng dồn: 10 + 2 = 12 buổi')
+  await pg.getByRole('button', { name: 'Hoàn tất' }).click()
+  // 5. reload giữ trạng thái từ backend
+  await pg.reload(); await pg.waitForSelector('.membership-banner h3')
+  ok((await pg.locator('.membership-banner h3').innerText()) === 'Gói Cơ Bản', 'Reload: membership tải lại từ backend')
+  await pg.click('a[href="/purchase-history"]'); await pg.waitForSelector('text=Các giao dịch của bạn')
+  ok(await pg.locator('tbody tr').count() === 2, 'Lịch sử có 2 giao dịch từ API')
+  ok(await pg.locator('.status-chip--paid').count() === 2, 'Chip Đã thanh toán')
+  await pg.click('a[href="/member-dashboard"]'); await pg.waitForSelector('text=Gói Cơ Bản')
+  // 6. 401 → login
+  await pg.evaluate(() => localStorage.setItem('token', 'tok-bad')); await pg.reload()
+  await pg.waitForURL('**/login'); ok(true, 'Token sai/hết hạn: về trang đăng nhập')
+  ok((await pg.evaluate(() => localStorage.getItem('token'))) === null, 'Phiên bị xóa sạch')
+  // 7. role guard + staff
+  await pg.fill('#identifier', 'staff@fithub.vn'); await pg.fill('#password', 'Password1'); await pg.click('button[type=submit]')
+  await pg.waitForURL('**/staff'); ok(true, 'STAFF vào /staff')
+  await pg.goto('http://localhost:5173/plans'); await pg.waitForURL('**/staff'); ok(true, 'STAFF vào /plans bị chặn, đưa về /staff')
+  // 8. đăng xuất
+  await pg.evaluate(() => { localStorage.clear() })
+  // 9. server tắt
+  await pg.goto('http://localhost:5173/login'); await pg.fill('#identifier', 'moi@fithub.vn'); await pg.fill('#password', 'Password9')
+  await pg.route('**/api/auth/login', (r) => r.abort()); await pg.click('button[type=submit]')
+  await pg.waitForSelector('text=Không kết nối được máy chủ'); ok(true, 'Mất kết nối: thông báo lỗi dễ hiểu')
+  console.log('console errors:', errs.filter((e) => !/Failed to load resource|ERR_FAILED/.test(e)))
+  await pg.unroute('**/api/auth/login'); await pg.fill('#password','Password9'); await pg.click('button[type=submit]'); await pg.waitForURL('**/member-dashboard')
+  await pg.screenshot({ path: 'dash.png' })
+  await b.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)
+})().catch((e) => { console.error('ERR', e.message.split('\n')[0]); process.exit(2) })
