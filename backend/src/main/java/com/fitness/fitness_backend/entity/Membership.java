@@ -1,6 +1,10 @@
 package com.fitness.fitness_backend.entity;
 
+import java.time.LocalDate;
+
 import org.hibernate.annotations.Formula;
+
+import com.fitness.fitness_backend.service.MembershipRules;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,11 +20,9 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 
 /**
- * Contract tạm cho module Membership (Cặp 1 chưa xong).
- * Map vào bảng thật {@code member_membership} để trừ buổi được ghi xuống DB,
- * không tạo bảng mock riêng. Chỉ đụng các cột module Booking cần:
- * {@code member_id}, {@code remaining_pt_sessions}, và {@code status} (suy ra {@code active}).
- * Các cột còn lại (plan, ngày, total) do Cặp 1 sở hữu, entity này không ghi đè.
+ * Map vào bảng thật {@code member_membership}. Module Booking ghi {@code remaining_pt_sessions};
+ * việc tạo/gia hạn/đổi gói do MembershipService (JDBC) thực hiện. Các cột status/start_date/end_date ở đây chỉ ĐỌC
+ * ({@code insertable = false, updatable = false}) để BookingService kiểm tra hiệu lực theo ngày của buổi tập.
  */
 @Entity
 @Table(name = "member_membership")
@@ -42,8 +44,18 @@ public class Membership {
 	@ToString.Include
 	private Long memberId;
 
+	/** ACTIVE, EXPIRED, CANCELLED. Chỉ đọc. */
+	@Column(name = "status", insertable = false, updatable = false)
+	private String status;
+
+	@Column(name = "start_date", insertable = false, updatable = false)
+	private LocalDate startDate;
+
+	@Column(name = "end_date", insertable = false, updatable = false)
+	private LocalDate endDate;
+
 	/**
-	 * Không có cột boolean trên DB. ACTIVE = còn hiệu lực.
+	 * Không có cột boolean trên DB. ACTIVE = status ACTIVE (chưa xét ngày, xem {@link #ineligibleReasonOn(LocalDate)}).
 	 * Formula chỉ đọc, Hibernate không ghi cột status.
 	 */
 	@Formula("(CASE WHEN status = 'ACTIVE' THEN true ELSE false END)")
@@ -52,4 +64,12 @@ public class Membership {
 
 	@Column(name = "remaining_pt_sessions", nullable = false)
 	private int remainingSessions;
+
+	/** null nếu đủ điều kiện đặt lịch vào ngày {@code onDate} (gói ACTIVE, trong hạn, còn lượt), ngược lại là lý do. */
+	public String ineligibleReasonOn(LocalDate onDate) {
+		if (status == null || startDate == null || endDate == null) {
+			return active ? null : MembershipRules.MSG_NOT_EFFECTIVE;
+		}
+		return MembershipRules.ineligibleReason(status, startDate, endDate, remainingSessions, onDate);
+	}
 }
