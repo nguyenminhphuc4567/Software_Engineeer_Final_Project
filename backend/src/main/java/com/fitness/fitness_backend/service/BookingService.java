@@ -15,6 +15,7 @@ import com.fitness.fitness_backend.entity.User;
 import com.fitness.fitness_backend.repository.BookingRepository;
 import com.fitness.fitness_backend.repository.MembershipRepository;
 import com.fitness.fitness_backend.repository.PtScheduleRepository;
+import com.fitness.fitness_backend.repository.PtStatusRepository;
 import com.fitness.fitness_backend.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,8 @@ public class BookingService {
 	private final MembershipRepository membershipRepository;
 
 	private final BookingRepository bookingRepository;
+
+	private final PtStatusRepository ptStatusRepository;
 
 	@Transactional(rollbackFor = Exception.class)
 	public Booking createBooking(BookingRequest request, Long memberId) {
@@ -57,6 +60,10 @@ public class BookingService {
 		PtSchedule slot = ptScheduleRepository
 				.findByIdAndPtIdForUpdate(request.getScheduleId(), request.getPtId())
 				.orElseThrow(() -> new BookingException("Không tìm thấy khung giờ của huấn luyện viên này."));
+
+		if (!ptStatusRepository.findActive(request.getPtId()).orElse(false)) {
+			throw new BookingException("Huấn luyện viên này hiện không nhận lịch.");
+		}
 
 		if (slot.isBlocked()) {
 			throw new BookingException("Khung giờ này không còn khả dụng.");
