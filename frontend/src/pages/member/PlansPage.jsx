@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useMembership } from '../../context/MembershipContext'
 import { useAppData } from '../../context/AppDataContext'
-import { fmtDate, daysBetween, toDateStr, addDays } from '../../utils/datetime'
+import { api } from '../../services/http'
+import { fmtDate, toDateStr, addDays } from '../../utils/datetime'
 
 const money = (n) => `${Number(n || 0).toLocaleString('vi-VN')} ₫`
 
@@ -10,9 +12,9 @@ const STATUS_BADGE = { ACTIVE: 'badge-active', EXPIRED: 'badge-expired', CANCELL
 
 // Thanh toán chưa tích hợp cổng thật: ghi nhận thủ công tại quầy hoặc giả lập (SRS mục 2.2)
 const PAYMENT_METHODS = [
-  { id: 'Tiền mặt tại quầy', hint: 'Thanh toán trực tiếp tại quầy lễ tân, nhân viên ghi nhận giao dịch.' },
-  { id: 'Chuyển khoản ngân hàng', hint: 'Chuyển khoản theo thông tin quầy cung cấp, ghi nhận thủ công.' },
-  { id: 'Thẻ / Ví điện tử (giả lập)', hint: 'Mô phỏng thanh toán trực tuyến, chưa kết nối cổng thanh toán thật.' },
+  { id: 'CASH', label: 'Tiền mặt tại quầy', hint: 'Thanh toán trực tiếp tại quầy lễ tân, nhân viên ghi nhận giao dịch.' },
+  { id: 'TRANSFER', label: 'Chuyển khoản ngân hàng', hint: 'Chuyển khoản theo thông tin quầy cung cấp, ghi nhận thủ công.' },
+  { id: 'SIMULATED', label: 'Thẻ / Ví điện tử (giả lập)', hint: 'Mô phỏng thanh toán trực tuyến, chưa kết nối cổng thanh toán thật.' },
 ]
 
 const PRICE_FILTERS = [
@@ -21,21 +23,23 @@ const PRICE_FILTERS = [
   ['1to3m', '1.000.000 – 3.000.000 ₫'],
   ['over3m', 'Trên 3.000.000 ₫'],
 ]
-const matchPrice = (price, filter) => {
-  const p = Number(price) || 0
-  if (filter === 'under1m') return p < 1000000
-  if (filter === '1to3m') return p >= 1000000 && p <= 3000000
-  if (filter === 'over3m') return p > 3000000
-  return true
+// Bộ lọc giá gửi lên server (minPrice/maxPrice); server mới là nơi lọc và kiểm tra tham số
+const PRICE_QUERY = {
+  ALL: {},
+  under1m: { maxPrice: 999999.99 },
+  '1to3m': { minPrice: 1000000, maxPrice: 3000000 },
+  over3m: { minPrice: 3000000.01 },
 }
+
+const METHOD_LABEL = Object.fromEntries(PAYMENT_METHODS.map((m) => [m.id, m.label]))
 
 const durationLabel = (days) =>
   days % 365 === 0 ? `${days / 365} năm (${days} ngày)` : days % 30 === 0 ? `${days / 30} tháng (${days} ngày)` : `${days} ngày`
 
 // Quyền lợi: dùng danh sách perks nếu có, nếu không thì sinh từ thông tin gói + mô tả
 function getPerks(plan) {
-  if (Array.isArray(plan.perks) && plan.perks.length) return plan.perks
-  const fromDescription = String(plan.description || '').split(/\n|;|•/).map((s) => s.trim()).filter(Boolean)
+  if (Array.isArray(plan.benefits) && plan.benefits.length) return plan.benefits
+  const fromDescription = []
   return [
     `Sử dụng đầy đủ dịch vụ phòng tập trong ${plan.durationDays} ngày`,
     Number(plan.ptSessions) > 0 ? `${plan.ptSessions} buổi huấn luyện cá nhân (PT)` : 'Không kèm buổi PT',
@@ -44,47 +48,64 @@ function getPerks(plan) {
 }
 
 export default function PlansPage() {
-  const { membership, plans, registerMembership } = useAppData()
+  const { membership, state: mState, error: mError, refresh } = useMembership()
+  const { registerMembership } = useAppData()
   const [filterDuration, setFilterDuration] = useState('ALL')
   const [filterPrice, setFilterPrice] = useState('ALL')
+  const [plans, setPlans] = useState([])
+  const [durations, setDurations] = useState([])
+  const [plansState, setPlansState] = useState('loading') // loading | ready | error
+  const [plansError, setPlansError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
   const [selectedPlan, setSelectedPlan] = useState(null)
   const [step, setStep] = useState('detail') // detail | checkout | success
   const [method, setMethod] = useState(PAYMENT_METHODS[0].id)
-  const [mode, setMode] = useState('extend') // extend | replace (khi đang có gói ACTIVE)
+  const [mode, setMode] = useState('EXTEND') // EXTEND | REPLACE (khi đang có gói ACTIVE)
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState(null)
 
   const today = toDateStr(new Date())
-  // FR-09: ACTIVE xanh lá, EXPIRED đỏ, CANCELLED xám
-  const status = membership.status === 'CANCELLED' ? 'CANCELLED' : membership.endDate < today ? 'EXPIRED' : 'ACTIVE'
+  // FR-09: trạng thái do server tính theo ngày (ACTIVE xanh lá, EXPIRED đỏ, CANCELLED xám)
+  const status = membership?.status || null
   const hasActive = status === 'ACTIVE'
-  const daysLeft = Math.max(0, daysBetween(today, membership.endDate))
-  const pct = membership.totalSessions
+  const daysLeft = membership?.daysRemaining ?? 0
+  const pct = membership?.totalSessions
     ? Math.min(100, Math.round((membership.remainingSessions / membership.totalSessions) * 100))
     : 0
 
-  const visiblePlans = useMemo(() => (plans || []).filter((p) => p.status !== 'INACTIVE'), [plans])
-  const durations = useMemo(
-    () => [...new Set(visiblePlans.map((p) => Number(p.durationDays)))].sort((a, b) => a - b),
-    [visiblePlans]
-  )
-  const filteredPlans = visiblePlans.filter(
-    (p) => (filterDuration === 'ALL' || Number(p.durationDays) === Number(filterDuration)) && matchPrice(p.price, filterPrice)
-  )
+  // FR-05: lọc theo thời hạn/giá được thực hiện ở server
+  useEffect(() => {
+    const ctrl = new AbortController()
+    setPlansState('loading')
+    const query = { ...PRICE_QUERY[filterPrice], durationDays: filterDuration === 'ALL' ? undefined : filterDuration, sort: 'price_asc' }
+    api.plans(query, ctrl.signal)
+      .then((list) => {
+        setPlans(list)
+        if (filterDuration === 'ALL' && filterPrice === 'ALL') setDurations([...new Set(list.map((p) => p.durationDays))].sort((a, b) => a - b))
+        setPlansState('ready')
+      })
+      .catch((e) => {
+        if (ctrl.signal.aborted) return
+        setPlansError(e.message); setPlansState('error')
+      })
+    return () => ctrl.abort()
+  }, [filterDuration, filterPrice, reloadKey])
+  const filteredPlans = plans
 
   const openPlan = (plan) => {
     setSelectedPlan(plan)
     setStep('detail')
     setMethod(PAYMENT_METHODS[0].id)
-    setMode('extend')
+    setMode('EXTEND')
     setError('')
     setResult(null)
   }
   const closeModal = () => setSelectedPlan(null)
 
-  // Xem trước hóa đơn tạm tính (FR-07)
+  // Xem trước hóa đơn tạm tính (FR-07). Chỉ để hiển thị: ngày và số buổi chính thức do server tính khi đăng ký
   const preview = (plan) => {
-    const extend = hasActive && mode === 'extend'
+    const extend = hasActive && mode === 'EXTEND'
     const baseEnd = extend ? membership.endDate : today
     return {
       extend,
@@ -93,12 +114,13 @@ export default function PlansPage() {
     }
   }
 
-  const confirmPayment = () => {
-    const res = registerMembership(selectedPlan.id, method, { mode })
-    if (!res.ok) {
-      setError(res.message)
-      return
-    }
+  const confirmPayment = async () => {
+    if (submitting) return
+    setSubmitting(true)
+    setError('')
+    const res = await registerMembership(selectedPlan.id, method, { mode: hasActive ? mode : 'REPLACE' })
+    setSubmitting(false)
+    if (!res.ok) { setError(res.message); return }
     setResult(res)
     setStep('success')
   }
@@ -106,26 +128,40 @@ export default function PlansPage() {
   return (
     <div className="page-container member-page member-plans">
       {/* FR-08, FR-09: Thẻ gói hiện tại */}
-      <div className="membership-banner">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <h3 className="text-xl font-bold text-white">{membership.planName || 'Chưa có gói'}</h3>
-            <span className={`badge ${STATUS_BADGE[status]}`}>{STATUS_LABEL[status]}</span>
-          </div>
-          <p className="mt-2 text-sm text-slate-300">
-            Hiệu lực: {fmtDate(membership.startDate)} – {fmtDate(membership.endDate)}
-            {hasActive ? ` (còn ${daysLeft} ngày)` : ''}
-          </p>
-          <div className="progress-bar-container">
-            <div className="progress-bar-fill" style={{ width: `${pct}%` }} />
-          </div>
-          <p className="mt-2 text-xs text-slate-400">Đã dùng {Math.max(0, membership.totalSessions - membership.remainingSessions)} / {membership.totalSessions} buổi PT</p>
+      {mState === 'loading' && !membership && <div className="membership-banner" role="status"><p className="text-sm text-slate-300">Đang tải thông tin gói của bạn…</p></div>}
+      {mState === 'error' && !membership && (
+        <div className="membership-banner" role="alert">
+          <p className="text-sm text-rose-300">⚠️ {mError}</p>
+          <button className="btn-secondary" onClick={refresh}>Thử lại</button>
         </div>
-        <div className="text-right">
-          <div className="text-3xl font-extrabold text-white">{membership.remainingSessions}</div>
-          <div className="text-xs text-slate-400">Buổi PT còn lại</div>
+      )}
+      {(mState === 'ready' || membership) && (
+        <div className="membership-banner">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <h3 className="text-xl font-bold text-white">{membership?.planName || 'Chưa có gói'}</h3>
+              {status && <span className={`badge ${STATUS_BADGE[status]}`}>{STATUS_LABEL[status]}</span>}
+            </div>
+            {membership ? (
+              <>
+                <p className="mt-2 text-sm text-slate-300">
+                  Hiệu lực: {fmtDate(membership.startDate)} – {fmtDate(membership.endDate)}
+                  {hasActive ? ` (còn ${daysLeft} ngày)` : ''}
+                </p>
+                {!membership.bookable && membership.reason && <p className="mt-1 text-xs text-amber-300">Chưa thể đặt lịch PT: {membership.reason}</p>}
+                <div className="progress-bar-container"><div className="progress-bar-fill" style={{ width: `${pct}%` }} /></div>
+                <p className="mt-2 text-xs text-slate-400">Đã dùng {Math.max(0, membership.totalSessions - membership.remainingSessions)} / {membership.totalSessions} buổi PT</p>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-slate-300">Bạn chưa đăng ký gói nào. Hãy chọn một gói bên dưới để bắt đầu.</p>
+            )}
+          </div>
+          <div className="text-right">
+            <div className="text-3xl font-extrabold text-white">{membership?.remainingSessions ?? 0}</div>
+            <div className="text-xs text-slate-400">Buổi PT còn lại</div>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -145,7 +181,14 @@ export default function PlansPage() {
       </div>
 
       {/* FR-05: lưới gói – tên, giá, 3 quyền lợi nổi bật */}
-      {filteredPlans.length === 0 ? (
+      {plansState === 'loading' ? (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 py-16 text-center text-sm text-slate-400" role="status">Đang tải danh sách gói tập…</div>
+      ) : plansState === 'error' ? (
+        <div className="rounded-2xl border border-rose-900 bg-slate-900/50 py-16 text-center text-sm text-rose-300" role="alert">
+          ⚠️ {plansError}
+          <div className="mt-4"><button className="btn-secondary" onClick={() => setReloadKey((k) => k + 1)}>Thử lại</button></div>
+        </div>
+      ) : filteredPlans.length === 0 ? (
         <div className="rounded-2xl border border-slate-800 bg-slate-900/50 py-16 text-center text-sm text-slate-400">
           Không có gói tập phù hợp với bộ lọc.
           <div className="mt-4">
@@ -216,11 +259,11 @@ export default function PlansPage() {
                       <strong>Bạn đang có gói “{membership.planName}” còn {daysLeft} ngày.</strong>
                       <div className="mt-3 space-y-2 text-xs">
                         <label className="flex cursor-pointer items-start gap-2">
-                          <input type="radio" name="mode" style={{ width: 'auto' }} checked={mode === 'extend'} onChange={() => setMode('extend')} />
+                          <input type="radio" name="mode" style={{ width: 'auto' }} checked={mode === 'EXTEND'} onChange={() => setMode('EXTEND')} />
                           <span><strong>Gia hạn (cộng dồn)</strong>: cộng thêm thời hạn và buổi PT vào gói hiện tại.</span>
                         </label>
                         <label className="flex cursor-pointer items-start gap-2">
-                          <input type="radio" name="mode" style={{ width: 'auto' }} checked={mode === 'replace'} onChange={() => setMode('replace')} />
+                          <input type="radio" name="mode" style={{ width: 'auto' }} checked={mode === 'REPLACE'} onChange={() => setMode('REPLACE')} />
                           <span><strong>Đổi sang gói mới</strong>: bắt đầu từ hôm nay, thay thế gói và số buổi PT còn lại.</span>
                         </label>
                       </div>
@@ -232,7 +275,7 @@ export default function PlansPage() {
                     {PAYMENT_METHODS.map((m) => (
                       <label key={m.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition ${method === m.id ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-700 hover:border-slate-500'}`}>
                         <input type="radio" name="method" style={{ width: 'auto', marginTop: 3 }} checked={method === m.id} onChange={() => setMethod(m.id)} />
-                        <span><strong className="text-white">{m.id}</strong><span className="block text-xs text-slate-400">{m.hint}</span></span>
+                        <span><strong className="text-white">{m.label}</strong><span className="block text-xs text-slate-400">{m.hint}</span></span>
                       </label>
                     ))}
                   </div>
@@ -254,11 +297,11 @@ export default function PlansPage() {
                     </div>
                   </div>
 
-                  {error && <p className="mt-3 text-xs text-rose-400">⚠️ {error}</p>}
+                  {error && <p role="alert" className="mt-3 text-xs text-rose-400">⚠️ {error}</p>}
 
                   <div className="mt-6 flex gap-3">
-                    <button className="btn-secondary flex-1" onClick={() => { setStep('detail'); setError('') }}>← Quay lại</button>
-                    <button className="btn-primary flex-1" onClick={confirmPayment}>Thanh toán & Xác nhận</button>
+                    <button className="btn-secondary flex-1" disabled={submitting} onClick={() => { setStep('detail'); setError('') }}>← Quay lại</button>
+                    <button className="btn-primary flex-1" disabled={submitting} onClick={confirmPayment}>{submitting ? 'Đang xử lý…' : 'Thanh toán & Xác nhận'}</button>
                   </div>
                 </>
               )
@@ -273,8 +316,8 @@ export default function PlansPage() {
                 </p>
                 <div className="mt-4 rounded-xl border border-slate-700 bg-slate-950 p-4 text-left text-sm">
                   {[
-                    ['Mã giao dịch', result.purchase.id],
-                    ['Phương thức', result.purchase.method],
+                    ['Mã giao dịch', result.purchase.code],
+                    ['Phương thức', METHOD_LABEL[result.purchase.method] || result.purchase.method],
                     ['Số tiền', money(result.purchase.amount)],
                     ['Hiệu lực', `${fmtDate(result.membership.startDate)} – ${fmtDate(result.membership.endDate)}`],
                     ['Buổi PT còn lại', `${result.membership.remainingSessions} buổi`],

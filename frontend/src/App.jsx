@@ -1,5 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { AppDataProvider } from './context/AppDataContext'
+import { AuthProvider, useAuth, homeFor } from './context/AuthContext'
+import { MembershipProvider } from './context/MembershipContext'
 import NavigateBar from './components/NavigateBar'
 import ApiHealthStatus from './components/ApiHealthStatus'
 import GymShowcase from './components/GymShowcase'
@@ -28,12 +30,8 @@ import StaffDashboard from './pages/staff/StaffDashboard'
 
 // Khung nền sáng + căn lề + thanh đầu trang cho trang Admin
 function AdminShell({ children }) {
-  const logout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('role')
-    localStorage.removeItem('staffId')
-    window.location.assign('/login')
-  }
+  const { logout: doLogout } = useAuth()
+  const logout = () => { doLogout(); window.location.assign('/login') }
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800" style={{ background: '#f8fafc', color: '#1e293b' }}>
       <header className="border-b border-slate-200 bg-white" style={{ background: '#fff', borderBottom: '1px solid #e2e8f0' }}>
@@ -53,9 +51,18 @@ function AdminShell({ children }) {
 }
 
 // Layout cho các trang cần đăng nhập: có thanh điều hướng
+// Chỉ cho vào khi đã có phiên hợp lệ và đúng role (server vẫn kiểm tra lại mọi API)
+function RequireRole({ roles, children }) {
+  const { user } = useAuth()
+  if (!user) return <Navigate to="/login" replace />
+  if (!roles.includes(user.role)) return <Navigate to={homeFor(user.role)} replace />
+  return children
+}
+
 function MainLayout() {
   const { pathname } = useLocation()
-  if (!localStorage.getItem('token')) return <Navigate to="/login" replace />
+  const { user } = useAuth()
+  if (!user) return <Navigate to="/login" replace />
   return (
     <>
       <NavigateBar />
@@ -65,9 +72,20 @@ function MainLayout() {
   )
 }
 
+// Mỗi tài khoản có provider riêng (key theo id) để dữ liệu không lẫn giữa các phiên
+function Providers({ children }) {
+  const { user } = useAuth()
+  return (
+    <MembershipProvider key={user?.id ?? 'anon'}>
+      <AppDataProvider>{children}</AppDataProvider>
+    </MembershipProvider>
+  )
+}
+
 export default function App() {
   return (
-    <AppDataProvider>
+    <AuthProvider>
+    <Providers>
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Navigate to="/login" />} />
@@ -75,23 +93,23 @@ export default function App() {
           <Route path="/register" element={<RegisterPage />} />
 
           {/* Admin & Staff */}
-          <Route path="/admin" element={<AdminShell><AdminDashboard /></AdminShell>} />
-          <Route path="/staff" element={<StaffDashboard />} />
+          <Route path="/admin" element={<RequireRole roles={['ADMIN']}><AdminShell><AdminDashboard /></AdminShell></RequireRole>} />
+          <Route path="/staff" element={<RequireRole roles={['STAFF']}><StaffDashboard /></RequireRole>} />
           <Route element={<MainLayout />}>
             {/* Member */}
-            <Route path="/plans" element={<PlansPage />} />
-            <Route path="/pts" element={<PTList />} />
-            <Route path="/pts/:id" element={<PTDetail />} />
-            <Route path="/booking" element={<ThreeStepBooking />} />
-            <Route path="/my-bookings" element={<MyBooking />} />
-            <Route path="/packs" element={<TrainingPackList />} />
-            <Route path="/member-dashboard" element={<MemberDashboard />} />
-            <Route path="/purchase-history" element={<PurchaseHistory />} />
+            <Route path="/plans" element={<RequireRole roles={['MEMBER']}><PlansPage /></RequireRole>} />
+            <Route path="/pts" element={<RequireRole roles={['MEMBER']}><PTList /></RequireRole>} />
+            <Route path="/pts/:id" element={<RequireRole roles={['MEMBER']}><PTDetail /></RequireRole>} />
+            <Route path="/booking" element={<RequireRole roles={['MEMBER']}><ThreeStepBooking /></RequireRole>} />
+            <Route path="/my-bookings" element={<RequireRole roles={['MEMBER']}><MyBooking /></RequireRole>} />
+            <Route path="/packs" element={<RequireRole roles={['MEMBER']}><TrainingPackList /></RequireRole>} />
+            <Route path="/member-dashboard" element={<RequireRole roles={['MEMBER']}><MemberDashboard /></RequireRole>} />
+            <Route path="/purchase-history" element={<RequireRole roles={['MEMBER']}><PurchaseHistory /></RequireRole>} />
 
             {/* PT */}
-            <Route path="/pt/dashboard" element={<PTDashboard />} />
-            <Route path="/pt/bookings" element={<PTBookings />} />
-            <Route path="/pt/schedule" element={<PTSchedule />} />
+            <Route path="/pt/dashboard" element={<RequireRole roles={['PT']}><PTDashboard /></RequireRole>} />
+            <Route path="/pt/bookings" element={<RequireRole roles={['PT']}><PTBookings /></RequireRole>} />
+            <Route path="/pt/schedule" element={<RequireRole roles={['PT']}><PTSchedule /></RequireRole>} />
           </Route>
 
           <Route path="*" element={<div style={{ color: '#fff', padding: 40 }}>404 - Không tìm thấy trang</div>} />
@@ -102,6 +120,7 @@ export default function App() {
           <ApiHealthStatus />
         </div>
       </BrowserRouter>
-    </AppDataProvider>
+    </Providers>
+    </AuthProvider>
   )
 }
