@@ -38,6 +38,8 @@ public class BookingService {
 
 	private final PtStatusRepository ptStatusRepository;
 
+	private final AuditService auditService;
+
 	@Transactional(rollbackFor = Exception.class)
 	public Booking createBooking(BookingRequest request, Long memberId) {
 		if (request == null || memberId == null) {
@@ -86,12 +88,11 @@ public class BookingService {
 		if (!memberId.equals(membership.getMemberId())) {
 			throw new BookingException("Gói tập không thuộc về hội viên này.");
 		}
-		if (!membership.isActive()) {
-			throw new BookingException("Gói tập của bạn không còn hiệu lực vào ngày này.");
+		String ineligibleReason = membership.ineligibleReasonOn(slot.getWorkDate());
+		if (ineligibleReason != null) {
+			throw new BookingException(ineligibleReason);
 		}
-		if (membership.getRemainingSessions() <= 0) {
-			throw new BookingException("Bạn đã hết lượt PT trong gói. Vui lòng mua thêm gói.");
-		}
+		auditService.bindActorForTriggers();
 		membership.setRemainingSessions(membership.getRemainingSessions() - 1);
 		membershipRepository.save(membership);
 

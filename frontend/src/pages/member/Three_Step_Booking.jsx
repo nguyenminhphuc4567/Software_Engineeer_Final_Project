@@ -1,30 +1,83 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { mockPTs } from '../../data/mockPTs'
-import { useAppData } from '../../context/AppDataContext'
+import { useMembership } from '../../context/MembershipContext'
+import { api } from '../../services/http'
 import DatePickerPopup from '../../components/DatePickerPopup'
-import { TIMES, toDateStr, slotEnd, isPast, fmtDate } from '../../utils/datetime'
+import { toDateStr, fmtDate } from '../../utils/datetime'
+
+const EMPTY_MEMBERSHIP = { status: 'NONE', remainingSessions: 0, endDate: '', totalSessions: 0 }
+const mapPt = (pt) => ({ ...pt, name: pt.fullName, experience: pt.experienceYears })
 
 export default function ThreeStepBooking() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { membership, getSlotStatus, memberHasBookingAt, createBooking } = useAppData()
+  const { membership: loadedMembership, loading: membershipLoading, refresh: refreshMembership } = useMembership()
+  const membership = loadedMembership || EMPTY_MEMBERSHIP
 
   const today = toDateStr(new Date())
   const [step, setStep] = useState(location.state?.selectedPtId ? 2 : 1)
-  const [selectedPtId, setSelectedPtId] = useState(Number(location.state?.selectedPtId) || mockPTs[0].id)
+  const [selectedPtId, setSelectedPtId] = useState(Number(location.state?.selectedPtId) || 0)
   const [selectedDate, setSelectedDate] = useState(today)
   const [selectedTime, setSelectedTime] = useState(null)
   const [note, setNote] = useState('')
   const [policyAgreed, setPolicyAgreed] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(null)
+  const [pts, setPts] = useState([])
+  const [scheduleRows, setScheduleRows] = useState([])
+  const [bookings, setBookings] = useState([])
+  const [loadingPts, setLoadingPts] = useState(true)
+  const [loadingSlots, setLoadingSlots] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
-  const currentPt = mockPTs.find((p) => p.id === selectedPtId) || mockPTs[0]
+  useEffect(() => {
+    const controller = new AbortController()
+    Promise.all([api.pts({ page: 0, size: 50 }, controller.signal), api.bookings()])
+      .then(([trainers, myBookings]) => {
+        const list = (trainers || []).map(mapPt)
+        setPts(list)
+        setBookings(myBookings || [])
+        if (!selectedPtId && list.length) setSelectedPtId(list[0].id)
+      })
+      .catch((e) => { if (e.name !== 'AbortError') setError(e.message) })
+      .finally(() => { if (!controller.signal.aborted) setLoadingPts(false) })
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    if (!selectedPtId) return undefined
+    const controller = new AbortController()
+    setLoadingSlots(true)
+    api.ptSchedules(selectedPtId, selectedDate, selectedDate, controller.signal)
+      .then((rows) => { setScheduleRows(rows || []); setSelectedTime(null) })
+      .catch((e) => { if (e.name !== 'AbortError') setError(e.message) })
+      .finally(() => { if (!controller.signal.aborted) setLoadingSlots(false) })
+    return () => controller.abort()
+  }, [selectedPtId, selectedDate])
+
+  const currentPt = pts.find((p) => p.id === selectedPtId) || pts[0]
 
   // BR-12 và UC-12 AF-3: gói phải còn hiệu lực và còn lượt
-  const canBook =
-    membership.status === 'ACTIVE' && membership.remainingSessions > 0 && membership.endDate >= today
+  const canBook = membership.bookable === true
+
+  const slots = useMemo(() => scheduleRows.map((slot) => ({
+    ...slot,
+    time: slot.start,
+    status: bookings.some((booking) => ['PENDING', 'CONFIRMED'].includes(booking.status)
+      && booking.date === slot.date && booking.start === slot.start) ? 'MY_BOOKING' : slot.status,
+  })), [scheduleRows, bookings])
+  const selectedSlot = scheduleRows.find((slot) => slot.start === selectedTime && slot.status === 'AVAILABLE')
+  const availableCount = slots.filter((slot) => slot.status === 'AVAILABLE').length
+  const hasAvailable = availableCount > 0
+  const morning = slots.filter((slot) => Number(slot.time.split(':')[0]) < 12)
+  const afternoon = slots.filter((slot) => Number(slot.time.split(':')[0]) >= 12)
+
+  if (membershipLoading || loadingPts) {
+    return <div className="page-container pt-page pt-booking-flow"><div className="page-header"><h2>Đặt lịch Huấn luyện viên (PT Booking)</h2></div><p>Đang tải dữ liệu đặt lịch…</p></div>
+  }
+  if (!currentPt) {
+    return <div className="page-container pt-page pt-booking-flow"><div className="page-header"><h2>Đặt lịch Huấn luyện viên (PT Booking)</h2></div><div role="alert" className="fb-alert fb-alert--error">{error || 'Hiện chưa có huấn luyện viên khả dụng.'}</div></div>
+  }
 
   if (!canBook) {
     return (
@@ -42,36 +95,43 @@ export default function ThreeStepBooking() {
     )
   }
 
-  // Trạng thái từng khung giờ (FR-14): AVAILABLE xanh, MY_BOOKING vàng, BUSY đỏ, PAST đã qua
-  const slots = TIMES.map((time) => {
-    let status = 'BUSY'
-    if (isPast(selectedDate, time)) status = 'PAST'
-    else if (memberHasBookingAt(selectedDate, time)) status = 'MY_BOOKING'
-    else if (getSlotStatus(currentPt.id, selectedDate, time) === 'OPEN') status = 'AVAILABLE'
-    return { time, status }
-  })
-  const availableCount = slots.filter((s) => s.status === 'AVAILABLE').length
-  const hasAvailable = availableCount > 0
-  const morning = slots.filter((s) => Number(s.time.split(':')[0]) < 12)
-  const afternoon = slots.filter((s) => Number(s.time.split(':')[0]) >= 12)
-
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
+    if (submitting) return
     if (!policyAgreed) {
       setError('Vui lòng đồng ý với chính sách hủy lịch trước khi xác nhận.')
       return
     }
-    const result = createBooking({ ptId: currentPt.id, date: selectedDate, start: selectedTime, note })
-    if (!result.ok) {
-      setError(result.message)
-      // Slot bị chiếm / đã qua / trùng giờ: quay lại bước 2 để chọn lại (UC-12 AF-1)
-      if (['SLOT_TAKEN', 'SLOT_UNAVAILABLE', 'TIME_CONFLICT'].includes(result.code)) {
-        setSelectedTime(null)
-        setStep(2)
-      }
+    if (loadingSlots) {
+      setError('Lịch khung giờ vẫn đang tải. Vui lòng đợi một chút rồi thử lại.')
       return
     }
-    setError('')
-    setSuccess(result.booking)
+    if (!selectedSlot) {
+      setError('Khung giờ đã chọn không còn khả dụng. Hãy quay lại và chọn một khung giờ đang trống.')
+      setStep(2)
+      return
+    }
+    if (!membership.id) {
+      setError('Không tìm thấy gói hội viên đang hoạt động. Hãy tải lại thông tin gói rồi thử lại.')
+      return
+    }
+    setSubmitting(true)
+    try {
+      const booking = await api.createBooking({ scheduleId: selectedSlot.id, ptId: currentPt.id, membershipId: membership.id, note })
+      setError('')
+      setSuccess(booking)
+      await Promise.all([
+        refreshMembership().catch(() => {}),
+        api.bookings().then((rows) => setBookings(rows || [])).catch(() => {}),
+      ])
+    } catch (e) {
+      setError(e.status ? `Backend từ chối đặt lịch (HTTP ${e.status}): ${e.message}` : e.message)
+      setSelectedTime(null)
+      setStep(2)
+      api.ptSchedules(selectedPtId, selectedDate, selectedDate).then((rows) => setScheduleRows(rows || [])).catch(() => {})
+      api.bookings().then((rows) => setBookings(rows || [])).catch(() => {})
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const renderSlot = (s) => {
@@ -85,18 +145,18 @@ export default function ThreeStepBooking() {
             setError('')
           }}
         >
-          {s.time} - {slotEnd(s.time)}
+          {s.time} - {s.end}
         </button>
       )
     if (s.status === 'MY_BOOKING')
       return (
         <button key={s.time} className="slot-btn slot-my-booking" disabled>
-          {s.time} - {slotEnd(s.time)}<br /><small>(Bạn đã đặt)</small>
+          {s.time} - {s.end}<br /><small>(Bạn đã đặt)</small>
         </button>
       )
     return (
       <button key={s.time} className="slot-btn slot-busy" disabled>
-        {s.time} - {slotEnd(s.time)}<br /><small>{s.status === 'PAST' ? '(Đã qua)' : '(Bận)'}</small>
+          {s.time} - {s.end}<br /><small>{s.status === 'PAST' ? '(Đã qua)' : '(Bận)'}</small>
       </button>
     )
   }
@@ -135,7 +195,7 @@ export default function ThreeStepBooking() {
         <div>
           <h3 className="text-base font-bold text-white mb-3">Bước 1: Chọn Huấn luyện viên</h3>
           <div className="space-y-3">
-            {mockPTs.map((pt) => (
+            {pts.map((pt) => (
               <div
                 key={pt.id}
                 onClick={() => {
@@ -198,6 +258,7 @@ export default function ThreeStepBooking() {
             </span>
           </div>
 
+          {loadingSlots && <p className="text-xs text-slate-400">Đang tải khung giờ…</p>}
           <p className="mt-4 text-xs font-bold tracking-wider text-slate-500">BUỔI SÁNG</p>
           <div className="slots-grid" style={{ marginTop: 8, marginBottom: 12 }}>{morning.map(renderSlot)}</div>
           <p className="text-xs font-bold tracking-wider text-slate-500">BUỔI CHIỀU</p>
@@ -212,7 +273,7 @@ export default function ThreeStepBooking() {
             <div className="flex items-center gap-4">
               {selectedTime && (
                 <span className="text-xs text-slate-300">
-                  Đã chọn: <strong className="text-emerald-400">{selectedTime} - {slotEnd(selectedTime)}</strong>, {fmtDate(selectedDate)}
+                  Đã chọn: <strong className="text-emerald-400">{selectedTime} - {selectedSlot?.end}</strong>, {fmtDate(selectedDate)}
                 </span>
               )}
               <button
@@ -245,7 +306,7 @@ export default function ThreeStepBooking() {
             </div>
             <div className="flex justify-between py-3 border-b border-slate-800">
               <span className="text-slate-400">Khung giờ</span>
-              <strong className="text-white">{selectedTime} - {slotEnd(selectedTime)} (30 phút)</strong>
+              <strong className="text-white">{selectedTime} - {selectedSlot?.end} (30 phút)</strong>
             </div>
             <div className="flex justify-between py-3 border-b border-slate-800">
               <span className="text-slate-400">Gói tập áp dụng</span>
@@ -280,7 +341,9 @@ export default function ThreeStepBooking() {
 
           <div className="flex justify-between mt-6">
             <button className="btn-secondary" onClick={() => setStep(2)}>← Đổi giờ tập</button>
-            <button className="btn-primary" onClick={handleConfirm}>Xác nhận đặt lịch</button>
+            <button className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed" onClick={handleConfirm} disabled={submitting}>
+              {submitting ? 'Đang gửi booking lên máy chủ…' : 'Xác nhận đặt lịch'}
+            </button>
           </div>
         </div>
       )}
@@ -292,7 +355,7 @@ export default function ThreeStepBooking() {
             <div className="text-5xl text-emerald-400">✓</div>
             <h3>Đặt lịch thành công!</h3>
             <p>
-              Mã đặt lịch: <strong className="text-white">{success.id}</strong>
+              Mã đặt lịch: <strong className="text-white">{success.code || success.id}</strong>
               <br />
               Buổi tập với HLV <strong className="text-white">{success.ptName}</strong> lúc{' '}
               <strong className="text-white">{success.start} - {success.end}, {fmtDate(success.date)}</strong>.
