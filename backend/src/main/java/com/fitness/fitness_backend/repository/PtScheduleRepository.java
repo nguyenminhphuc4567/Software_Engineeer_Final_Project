@@ -21,6 +21,9 @@ public interface PtScheduleRepository extends JpaRepository<PtSchedule, Long> {
 
 	List<PtSchedule> findByPt_IdAndWorkDateOrderByStartTimeAsc(Long ptId, LocalDate workDate);
 
+	List<PtSchedule> findByPt_IdAndWorkDateBetweenOrderByWorkDateAscStartTimeAsc(
+			Long ptId, LocalDate from, LocalDate to);
+
 	List<PtSchedule> findByPt_IdAndWorkDateAndBlockedFalseOrderByStartTimeAsc(Long ptId, LocalDate workDate);
 
 	Optional<PtSchedule> findByPt_IdAndWorkDateAndStartTime(Long ptId, LocalDate workDate, LocalTime startTime);

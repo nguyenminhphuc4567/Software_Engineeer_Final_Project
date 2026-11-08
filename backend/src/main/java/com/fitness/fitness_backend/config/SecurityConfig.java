@@ -39,6 +39,7 @@ public class SecurityConfig {
 				.requestMatchers("/api/health", "/error").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/plans", "/api/plans/*").permitAll()
+				.requestMatchers("/api/bookings/pt", "/api/bookings/*/confirm", "/api/bookings/*/reject", "/api/bookings/*/complete").hasRole("PT")
 				.requestMatchers("/api/memberships/**", "/api/bookings/**").hasRole("MEMBER")
 				.requestMatchers("/api/staff/**").hasAnyRole("ADMIN", "STAFF")
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")

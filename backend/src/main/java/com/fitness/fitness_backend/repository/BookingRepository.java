@@ -30,6 +30,10 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
 	boolean existsBySchedule_IdAndStatusIn(Long scheduleId, Collection<BookingStatus> statuses);
 
+	@Query("select b.schedule.id from Booking b where b.pt.id = :ptId and b.schedule.workDate between :from and :to and b.status in :statuses")
+	List<Long> findActiveScheduleIds(@Param("ptId") Long ptId, @Param("from") java.time.LocalDate from,
+			@Param("to") java.time.LocalDate to, @Param("statuses") Collection<BookingStatus> statuses);
+
 	List<Booking> findByMember_IdAndStatusOrderByStartTimeDesc(Long memberId, BookingStatus status);
 
 	List<Booking> findByPt_IdAndStatusOrderByStartTimeDesc(Long ptId, BookingStatus status);

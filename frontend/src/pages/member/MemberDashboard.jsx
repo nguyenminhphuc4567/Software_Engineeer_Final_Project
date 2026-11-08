@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../../styles/fithub-improvements.css'
-import { useAppData, CURRENT_MEMBER } from '../../context/AppDataContext'
+import { CURRENT_MEMBER } from '../../context/AppDataContext'
 import { useMembership } from '../../context/MembershipContext'
+import { api } from '../../services/http'
 import ProfileAvatar from '../../components/ProfileAvatar'
 import { toDateStr, fmtDate, addDays } from '../../utils/datetime'
 
@@ -9,10 +11,18 @@ const ACTIVE = ['PENDING', 'CONFIRMED']
 const STATUS_TEXT = { ACTIVE: 'Đang hoạt động', EXPIRED: 'Hết hạn', CANCELLED: 'Đã hủy' }
 
 export default function MemberDashboard() {
-  const { bookings, membership } = useAppData() // membership đã gộp lượt PT trừ cục bộ của luồng đặt lịch demo
+  const [bookings, setBookings] = useState([])
+  const [bookingError, setBookingError] = useState('')
+  useEffect(() => {
+    let active = true
+    api.bookings().then((rows) => { if (active) setBookings(rows || []) })
+      .catch((e) => { if (active) setBookingError(e.message) })
+    return () => { active = false }
+  }, [])
   const { membership: plan, purchases, state, error, refresh } = useMembership()
+  const membership = plan || { remainingSessions: 0, totalSessions: 0 }
   const today = toDateStr(new Date())
-  const myBookings = bookings.filter((booking) => booking.memberId === CURRENT_MEMBER.id)
+  const myBookings = bookings
   const statusText = plan ? STATUS_TEXT[plan.status] || plan.status : 'Chưa có gói'
   const isActive = plan?.status === 'ACTIVE'
   const completed = myBookings.filter((booking) => booking.status === 'COMPLETED')
@@ -51,6 +61,7 @@ export default function MemberDashboard() {
           </>}
         </article>
         <article className="member-next-card"><div className="member-section-label"><span className="member-small-icon">◷</span><span>BUỔI TẬP TIẾP THEO</span></div>
+          {bookingError && <p role="alert" className="text-rose-300">{bookingError}</p>}
           {upcoming[0] ? <><div className="member-next-date"><strong>{upcoming[0].start}</strong><span>{fmtDate(upcoming[0].date)}</span></div><h3>{upcoming[0].ptName}</h3><p>{upcoming[0].status === 'PENDING' ? 'Đang chờ HLV xác nhận lịch của bạn' : 'HLV đã xác nhận buổi tập'}</p><Link to="/my-bookings">Xem chi tiết lịch <span aria-hidden="true">→</span></Link></> : <div className="member-next-empty"><span>✦</span><h3>Chưa có lịch tập sắp tới</h3><p>Hãy chọn một huấn luyện viên và bắt đầu lên lịch cho mục tiêu của bạn.</p><Link to="/pts">Khám phá huấn luyện viên <span aria-hidden="true">→</span></Link></div>}
         </article>
       </section>

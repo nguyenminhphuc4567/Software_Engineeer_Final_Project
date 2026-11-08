@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useAppData, CURRENT_PT_ID } from '../../context/AppDataContext'
+import { useEffect, useState } from 'react'
+import { api } from '../../services/http'
 import { fmtDate, toDateTime } from '../../utils/datetime'
 
 const REJECT_REASONS = ['Ốm đột xuất', 'Sự cố cá nhân', 'Trùng lịch công việc khác', 'Khác']
@@ -16,7 +16,9 @@ const tabOf = (b) => (b.status === 'PENDING' ? 'PENDING' : b.status === 'CONFIRM
 const hasEnded = (b) => toDateTime(b.date, b.end) <= new Date()
 
 export default function PTBookings() {
-  const { bookings, confirmBooking, rejectBooking, completeBooking } = useAppData()
+  const [bookings, setBookings] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [tab, setTab] = useState('PENDING')
   const [modal, setModal] = useState(null) // { type: 'confirm' | 'reject', booking }
   const [message, setMessage] = useState('')
@@ -24,13 +26,22 @@ export default function PTBookings() {
   const [reasonError, setReasonError] = useState('')
   const [toast, setToast] = useState(null)
 
+  const refreshBookings = () => api.ptBookings().then((rows) => { setBookings(rows || []); setLoadError('') })
+  useEffect(() => {
+    let active = true
+    api.ptBookings().then((rows) => { if (active) setBookings(rows || []) })
+      .catch((e) => { if (active) setLoadError(e.message) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
+
   const showToast = (type, text) => {
     setToast({ type, text })
     setTimeout(() => setToast(null), 3000) // NFR-03
   }
 
   // BR-07: PT chỉ thấy booking của mình
-  const mine = bookings.filter((b) => b.ptId === CURRENT_PT_ID)
+  const mine = bookings
   const count = (t) => mine.filter((b) => tabOf(b) === t).length
 
   const list = mine
@@ -45,11 +56,13 @@ export default function PTBookings() {
     setReasonError('')
   }
 
-  const handleConfirm = () => {
-    const res = confirmBooking(modal.booking.id, message)
-    setModal(null)
-    if (!res.ok) showToast('error', res.message)
-    else showToast('success', 'Đã xác nhận booking. Member sẽ thấy trạng thái mới.')
+  const handleConfirm = async () => {
+    try {
+      await api.confirmBooking(modal.booking.id, { message })
+      setModal(null)
+      await refreshBookings().catch(() => {})
+      showToast('success', 'Đã xác nhận booking. Member sẽ thấy trạng thái mới.')
+    } catch (e) { showToast('error', e.message) }
   }
 
   const handleReject = () => {
@@ -57,16 +70,18 @@ export default function PTBookings() {
       setReasonError('Vui lòng chọn lý do từ chối') // FR-25
       return
     }
-    const res = rejectBooking(modal.booking.id, reason)
-    setModal(null)
-    if (!res.ok) showToast('error', res.message)
-    else showToast('success', 'Đã từ chối booking. Lượt tập được hoàn lại cho Member.')
+    api.rejectBooking(modal.booking.id, { reason }).then(async () => {
+      setModal(null)
+      await refreshBookings().catch(() => {})
+      showToast('success', 'Đã từ chối booking. Lượt tập được hoàn lại cho Member.')
+    }).catch((e) => showToast('error', e.message))
   }
 
   const handleComplete = (b) => {
-    const res = completeBooking(b.id)
-    if (!res.ok) showToast('error', res.message)
-    else showToast('success', 'Đã đánh dấu buổi tập hoàn thành.')
+    api.completeBooking(b.id).then(async () => {
+      await refreshBookings().catch(() => {})
+      showToast('success', 'Đã đánh dấu buổi tập hoàn thành.')
+    }).catch((e) => showToast('error', e.message))
   }
 
   return (
@@ -75,6 +90,7 @@ export default function PTBookings() {
         <h2>Yêu cầu booking của tôi</h2>
         <p>Xác nhận hoặc từ chối các buổi tập mà Member đã đặt với bạn.</p>
       </div>
+      {loadError && <div role="alert" className="mb-4 p-3 rounded-xl bg-rose-950/80 border border-rose-800/80 text-rose-300 text-xs font-medium">{loadError}<button className="underline ml-3" onClick={() => refreshBookings().catch((e) => setLoadError(e.message))}>Thử lại</button></div>}
 
       <div className="tabs">
         <button className={`tab-btn ${tab === 'PENDING' ? 'active' : ''}`} onClick={() => setTab('PENDING')}>
@@ -88,7 +104,7 @@ export default function PTBookings() {
         </button>
       </div>
 
-      {list.length === 0 ? (
+      {loading ? <div className="text-center py-16 bg-slate-900/50 rounded-2xl border border-slate-800 text-slate-400">Đang tải booking…</div> : list.length === 0 ? (
         <div className="text-center py-16 bg-slate-900/50 rounded-2xl border border-slate-800 text-slate-400">
           Không có booking nào trong mục này.
         </div>
@@ -101,7 +117,7 @@ export default function PTBookings() {
             >
               <div className="space-y-1">
                 <div className="flex items-center gap-3">
-                  <span className="text-xs font-mono text-slate-400">{b.id}</span>
+                  <span className="text-xs font-mono text-slate-400">{b.code || b.id}</span>
                   <span className={`px-3 py-1 text-xs font-semibold rounded-full border ${STATUS[b.status].cls}`}>
                     {STATUS[b.status].label}
                   </span>
@@ -113,7 +129,7 @@ export default function PTBookings() {
                 </div>
                 {b.note && <p className="text-xs text-slate-400 italic">Ghi chú của Member: "{b.note}"</p>}
                 {b.status === 'REJECTED' && <p className="text-xs text-rose-400">Lý do từ chối: {b.rejectReason}</p>}
-                {b.message && <p className="text-xs text-emerald-400">Lời nhắn của bạn: "{b.message}"</p>}
+                {b.ptMessage && <p className="text-xs text-emerald-400">Lời nhắn của bạn: "{b.ptMessage}"</p>}
               </div>
 
               <div className="flex gap-3 justify-end">
