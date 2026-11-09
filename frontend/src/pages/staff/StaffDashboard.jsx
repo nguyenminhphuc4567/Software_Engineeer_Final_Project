@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { mockPTs } from '../../data/mockPTs'
 import { useAppData } from '../../context/AppDataContext'
+import { api } from '../../services/http'
 import { fmtDate } from '../../utils/datetime'
 
 const TABS = [
@@ -168,6 +169,19 @@ export default function StaffDashboard() {
     window.setTimeout(() => setNotice(''), 2800)
   }
   const run = (result, success) => notify(result?.ok ? success : result?.message || 'Thao tác không thành công.')
+
+  const cancelBookingAsStaff = async (booking, reason) => {
+    if (!/^\d+$/.test(String(booking.id))) {
+      notify('Booking này là dữ liệu demo/local, chưa có mã booking từ backend nên chưa thể hủy trên máy chủ.')
+      return
+    }
+    try {
+      await api.cancelStaffBooking(Number(booking.id), reason)
+      run(staffUpdateBooking(booking.id, { status: 'CANCELLED', staffNote: reason }), 'Đã hủy booking trên máy chủ.')
+    } catch (error) {
+      notify(error.message || 'Không thể hủy booking trên máy chủ.')
+    }
+  }
 
   const submitMember = (e) => {
     e.preventDefault()
@@ -904,14 +918,7 @@ export default function StaffDashboard() {
                                 className={`${button} border border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20`}
                                 onClick={() => {
                                   const reason = window.prompt('Lý do Staff hủy booking:')
-                                  if (reason?.trim())
-                                    run(
-                                      staffUpdateBooking(b.id, {
-                                        status: 'CANCELLED',
-                                        staffNote: reason.trim(),
-                                      }),
-                                      'Đã hủy booking.',
-                                    )
+                                  if (reason?.trim()) cancelBookingAsStaff(b, reason.trim())
                                 }}
                               >
                                 Hủy booking
