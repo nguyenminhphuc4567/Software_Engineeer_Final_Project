@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useAppData } from '../../context/AppDataContext'
+import { api } from '../../services/http'
 
 const PERMISSIONS = [
   ['members', 'Quản lý hội viên'],
@@ -156,10 +157,23 @@ export default function AdminDashboard() {
     } else notify(result?.message || 'Không thể lưu hồ sơ.')
   }
 
-  const toggleEmployeeStatus = (employee) => {
-    const next = employee.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE'
+  const toggleEmployeeStatus = async (employee) => {
+    let next = employee.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE'
+    if (employee.employeeType === 'PT') {
+      if (!/^\d+$/.test(String(employee.id))) {
+        notify('PT này là hồ sơ demo/local, chưa có mã PT từ backend nên trạng thái chỉ có thể quản lý sau khi đồng bộ dữ liệu.')
+        return
+      }
+      try {
+        const response = await api.updateAdminPtStatus(Number(employee.id), next === 'ACTIVE')
+        if (typeof response?.active === 'boolean') next = response.active ? 'ACTIVE' : 'LOCKED'
+      } catch (error) {
+        notify(error.message || 'Không thể cập nhật trạng thái PT trên máy chủ.')
+        return
+      }
+    }
     const result = updateEmployee(employee.id, { status: next })
-    notify(result?.ok ? `Đã cập nhật trạng thái: ${statusLabel(next)}.` : 'Không thể cập nhật trạng thái.')
+    notify(result?.ok ? `Đã cập nhật trạng thái${employee.employeeType === 'PT' ? ' PT trên máy chủ' : ''}: ${statusLabel(next)}.` : 'Không thể cập nhật trạng thái.')
   }
 
   const openAccount = (account = null) => {
