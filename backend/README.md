@@ -82,6 +82,23 @@ Optional<Account> findByEmail(@Param("email") String email);
 ```
 Khi đó `' OR '1'='1' --` chỉ là một email lạ, không khớp ai.
 
+## Cấu hình môi trường
+
+1. Chạy từ thư mục `backend/`: `cp .env.example .env`, điền `DB_PASSWORD` (và `APP_TOKEN_SECRET` nếu không dùng profile dev).
+   `application.properties` tự đọc `.env` qua `spring.config.import`.
+2. Biến môi trường thật của hệ điều hành hoặc container ghi đè giá trị trong `.env`.
+3. Production: không bật profile `dev`; bắt buộc đặt `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `APP_TOKEN_SECRET`
+   (`openssl rand -base64 48`) và `CORS_ALLOWED_ORIGINS`. Thiếu một biến bắt buộc thì app không khởi động.
+
+| Biến | Bắt buộc | Mặc định | Ý nghĩa |
+|---|---|---|---|
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | có (dev có mặc định localhost) | không | Kết nối PostgreSQL |
+| `DB_POOL_SIZE` | không | 20 | Số kết nối tối đa của pool |
+| `APP_TOKEN_SECRET` | có (dev có mặc định) | không | Khóa ký token, từ 32 byte |
+| `APP_TOKEN_TTL_HOURS` | không | 168 | Thời hạn token (giờ) |
+| `CORS_ALLOWED_ORIGINS` | production | localhost:5173 | Origin frontend, cách nhau bằng dấu phẩy |
+| `spring.profiles.active` | không | không | `dev` bật seed và giá trị mặc định (viết đúng dạng này trong `.env`) |
+
 ### Quy tắc cho cả nhóm
 1. **Không nối chuỗi** dữ liệu người dùng vào SQL. Luôn dùng tham số (`:email`, `?`).
 2. **Tên cột/bảng và ORDER BY** không tham số hóa được, chỉ cho chọn trong danh sách cho phép (whitelist).

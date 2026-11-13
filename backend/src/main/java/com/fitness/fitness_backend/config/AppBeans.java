@@ -7,6 +7,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -19,7 +21,7 @@ public class AppBeans {
 
 	private static final Logger log = LoggerFactory.getLogger(AppBeans.class);
 
-	/** Chỉ dùng khi chạy cục bộ. Production phải đặt biến môi trường APP_TOKEN_SECRET (>= 32 byte, ngẫu nhiên). */
+	/** Khóa mặc định của profile dev (khai báo ở application-dev.properties). Ngoài dev/test, dùng khóa này sẽ bị từ chối. */
 	static final String DEV_SECRET = "dev-only-secret-change-me-0123456789abcdef";
 
 	/** Mọi "hôm nay/hiện tại" của nghiệp vụ tính theo múi giờ phòng gym. */
@@ -34,9 +36,13 @@ public class AppBeans {
 	}
 
 	@Bean
-	public TokenCodec tokenCodec(@Value("${app.security.token-secret:" + DEV_SECRET + "}") String secret,
-			@Value("${app.security.token-ttl-hours:168}") long ttlHours, Clock clock) {
+	public TokenCodec tokenCodec(@Value("${app.security.token-secret}") String secret,
+			@Value("${app.security.token-ttl-hours:168}") long ttlHours, Clock clock, Environment environment) {
 		if (DEV_SECRET.equals(secret)) {
+			if (!environment.acceptsProfiles(Profiles.of("dev", "test"))) {
+				throw new IllegalStateException(
+						"Đang dùng khóa ký token mặc định của dev ngoài profile dev. Hãy đặt APP_TOKEN_SECRET.");
+			}
 			log.warn("Đang dùng khóa ký token mặc định cho môi trường dev. Hãy đặt APP_TOKEN_SECRET trước khi triển khai.");
 		}
 		return new TokenCodec(secret, ttlHours * 3600, clock);
