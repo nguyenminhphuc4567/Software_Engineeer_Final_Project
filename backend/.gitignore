@@ -36,4 +36,7 @@ build/
 .env
  
 ### Node ###
+### Node ###
 node_modules/
+.env.*
+!.env.example
