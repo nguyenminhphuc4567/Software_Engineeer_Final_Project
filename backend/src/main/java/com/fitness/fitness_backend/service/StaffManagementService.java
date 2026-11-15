@@ -52,7 +52,7 @@ public class StaffManagementService {
     @Transactional
     public StaffAccountDto createStaff(CreateStaffRequest request) {
         if (userRepository.findAll().stream().anyMatch(u -> u.getEmail().equalsIgnoreCase(request.email()))) {
-            throw ApiException.badRequest("Email đã tồn tại trong hệ thống");
+            throw ApiException.badRequest("Email đã tồn tại trong hệ thống", java.util.Map.of());
         }
 
         User account = User.builder()
@@ -102,7 +102,7 @@ public class StaffManagementService {
         
         String newStatus = request.status().toUpperCase();
         if (!"ACTIVE".equals(newStatus) && !"LOCKED".equals(newStatus)) {
-            throw ApiException.badRequest("Trạng thái chỉ có thể là ACTIVE hoặc LOCKED");
+            throw ApiException.badRequest("Trạng thái chỉ có thể là ACTIVE hoặc LOCKED", java.util.Map.of());
         }
         
         user.setStatus(newStatus);
