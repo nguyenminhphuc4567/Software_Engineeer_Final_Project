@@ -1,3 +1,4 @@
+import { api } from '../services/http'
 import { createContext, useContext, useState, useEffect, createElement } from 'react'
 import { mockPTs } from '../data/mockPTs'
 import { addDays, toDateStr, slotEnd, toDateTime, isPast, fmtDate, defaultSlotStatus } from '../utils/datetime'
@@ -109,6 +110,51 @@ const AppDataContext = createContext(null)
 
 export function AppDataProvider({ children }) {
   const [data, setData] = useState(load)
+  // SYNC_API_REAL_DATA: Tự động nạp dữ liệu thật từ Backend API cho Staff & Admin Dashboard
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    const role = localStorage.getItem('role');
+    if (!token) return;
+
+    if (role === 'ADMIN' || role === 'STAFF') {
+      api.adminPlans?.().then((realPlans) => {
+        if (realPlans && realPlans.length > 0) {
+          setData((curr) => ({ ...curr, plans: realPlans }));
+        }
+      }).catch(() => {});
+
+      api.staffPts?.().then((realPts) => {
+        if (realPts && realPts.length > 0) {
+          setData((curr) => ({ ...curr, pts: realPts }));
+        }
+      }).catch(() => {});
+
+      api.staffMembers?.().then((realMembers) => {
+        if (realMembers && realMembers.length > 0) {
+          setData((curr) => ({ ...curr, members: realMembers }));
+        }
+      }).catch(() => {});
+    }
+
+    if (role === 'ADMIN') {
+      api.adminEmployees?.().then((realEmps) => {
+        if (realEmps && realEmps.length > 0) {
+          setData((curr) => ({ ...curr, employees: realEmps }));
+        }
+      }).catch(() => {});
+
+      const d = new Date();
+      const monthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      api.adminPayroll?.(monthStr).then((records) => {
+        if (records && records.length > 0) {
+          const map = {};
+          records.forEach((r) => { map[`${r.accountId}_${r.month}`] = r; });
+          setData((curr) => ({ ...curr, payrollRecords: { ...(curr.payrollRecords || {}), ...map } }));
+        }
+      }).catch(() => {});
+    }
+  }, []);
+
 
   // Lưu mỗi khi dữ liệu đổi
   useEffect(() => {
