@@ -1,9 +1,13 @@
 package com.fitness.fitness_backend.service;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -14,8 +18,10 @@ import com.fitness.fitness_backend.dto.request.PtScheduleUpdateRequest;
 import com.fitness.fitness_backend.dto.response.PtScheduleSlotDto;
 import com.fitness.fitness_backend.entity.BookingStatus;
 import com.fitness.fitness_backend.entity.PtSchedule;
+import com.fitness.fitness_backend.entity.User;
 import com.fitness.fitness_backend.repository.BookingRepository;
 import com.fitness.fitness_backend.repository.PtScheduleRepository;
+import com.fitness.fitness_backend.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,10 +31,12 @@ public class PtScheduleService {
 	private static final List<BookingStatus> ACTIVE = List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED);
 	private final PtScheduleRepository schedules;
 	private final BookingRepository bookings;
+	private final UserRepository users;
 
-	@Transactional(readOnly = true)
+	@Transactional
 	public List<PtScheduleSlotDto> list(long ptId, LocalDate from, LocalDate to) {
 		validateRange(from, to);
+		ensureSlotsExist(ptId, from, to);
 		var rows = schedules.findByPt_IdAndWorkDateBetweenOrderByWorkDateAscStartTimeAsc(ptId, from, to);
 		Set<Long> booked = Set.copyOf(bookings.findActiveScheduleIds(ptId, from, to, ACTIVE));
 		OffsetDateTime now = OffsetDateTime.now(PtSchedule.GYM_ZONE);
@@ -38,6 +46,47 @@ public class PtScheduleService {
 			return new PtScheduleSlotDto(slot.getId(), ptId, slot.getWorkDate(), format(slot.getStartTime()),
 					format(slot.getEndTime()), status);
 		}).toList();
+	}
+
+	@Transactional
+	public void ensureSlotsExist(long ptId, LocalDate from, LocalDate to) {
+		validateRange(from, to);
+		User ptUser = users.findById(ptId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy huấn luyện viên."));
+
+		var existing = schedules.findByPt_IdAndWorkDateBetweenOrderByWorkDateAscStartTimeAsc(ptId, from, to);
+		Set<String> existingKeys = existing.stream()
+				.map(s -> s.getWorkDate() + "_" + format(s.getStartTime()))
+				.collect(Collectors.toSet());
+
+		List<PtSchedule> newSlots = new ArrayList<>();
+		for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
+			boolean isSunday = d.getDayOfWeek() == DayOfWeek.SUNDAY;
+			for (int h = 8; h < 18; h++) {
+				for (int m : new int[] { 0, 30 }) {
+					LocalTime start = LocalTime.of(h, m);
+					String key = d + "_" + format(start);
+					if (existingKeys.contains(key)) {
+						continue;
+					}
+					LocalTime end = start.plusMinutes(30);
+					boolean isLunch = (h >= 12 && h < 14);
+					boolean blocked = isSunday || isLunch;
+
+					newSlots.add(PtSchedule.builder()
+							.pt(ptUser)
+							.workDate(d)
+							.startTime(start)
+							.endTime(end)
+							.blocked(blocked)
+							.build());
+				}
+			}
+		}
+
+		if (!newSlots.isEmpty()) {
+			schedules.saveAll(newSlots);
+		}
 	}
 
 	@Transactional
