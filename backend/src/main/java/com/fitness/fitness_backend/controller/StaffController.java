@@ -23,6 +23,7 @@ public class StaffController {
 
 	private final StaffBookingService staffBookingService;
 
+	@PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_BOOKINGS')")
 	@PutMapping("/bookings/{bookingId}/cancel")
 	public ResponseEntity<CancelBookingResponse> cancelBooking(
 			@PathVariable Long bookingId,

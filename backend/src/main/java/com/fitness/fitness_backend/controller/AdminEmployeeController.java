@@ -23,22 +23,24 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/api/admin")
-@PreAuthorize("hasRole('ADMIN')")
 @RequiredArgsConstructor
 public class AdminEmployeeController {
 
 	private final AdminEmployeeService employeeService;
 
+	@PreAuthorize("hasRole('ADMIN')")
 	@GetMapping("/employees")
 	public ResponseEntity<List<EmployeeResponse>> getEmployees() {
 		return ResponseEntity.ok(employeeService.getEmployees());
 	}
 
+	@PreAuthorize("hasRole('ADMIN')")
 	@PostMapping("/employees")
 	public ResponseEntity<EmployeeResponse> saveEmployee(@RequestBody SaveEmployeeRequest request) {
 		return ResponseEntity.ok(employeeService.saveEmployee(request));
 	}
 
+	@PreAuthorize("hasRole('ADMIN')")
 	@PutMapping("/employees/{id}")
 	public ResponseEntity<EmployeeResponse> updateEmployee(@PathVariable Long id, @RequestBody SaveEmployeeRequest request) {
 		SaveEmployeeRequest withId = new SaveEmployeeRequest(
@@ -48,11 +50,13 @@ public class AdminEmployeeController {
 		return ResponseEntity.ok(employeeService.saveEmployee(withId));
 	}
 
+	@PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_PAYROLL')")
 	@GetMapping("/payroll")
 	public ResponseEntity<List<PayrollResponse>> getPayroll(@RequestParam String month) {
 		return ResponseEntity.ok(employeeService.getPayroll(month));
 	}
 
+	@PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_PAYROLL')")
 	@PostMapping("/payroll")
 	public ResponseEntity<PayrollResponse> savePayroll(@RequestBody SavePayrollRequest request) {
 		return ResponseEntity.ok(employeeService.savePayroll(request));

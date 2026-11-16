@@ -29,11 +29,13 @@ public class StaffOperationController {
 
 	private final StaffOperationService staffService;
 
+	@PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_PTS')")
 	@GetMapping("/pts")
 	public ResponseEntity<List<StaffPtResponse>> getPts() {
 		return ResponseEntity.ok(staffService.getPts());
 	}
 
+	@PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_PTS')")
 	@PutMapping("/pts/{id}/status")
 	public ResponseEntity<Map<String, String>> updatePtStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
 		String status = body.getOrDefault("status", "ACTIVE");
@@ -41,16 +43,19 @@ public class StaffOperationController {
 		return ResponseEntity.ok(Map.of("message", "Cập nhật trạng thái PT thành công", "status", status));
 	}
 
+	@PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_MEMBERS')")
 	@GetMapping("/members")
 	public ResponseEntity<List<StaffMemberResponse>> getMembers() {
 		return ResponseEntity.ok(staffService.getMembers());
 	}
 
+	@PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_MEMBERS')")
 	@PostMapping("/members")
 	public ResponseEntity<StaffMemberResponse> createMember(@Valid @RequestBody CreateMemberRequest request) {
 		return ResponseEntity.ok(staffService.createMember(request));
 	}
 
+	@PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_MEMBERS')")
 	@PutMapping("/members/{id}/status")
 	public ResponseEntity<Map<String, String>> updateMemberStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
 		String status = body.getOrDefault("status", "ACTIVE");

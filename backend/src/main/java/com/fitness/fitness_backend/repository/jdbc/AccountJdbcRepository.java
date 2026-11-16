@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -53,6 +54,11 @@ public class AccountJdbcRepository {
 	public boolean existsByPhone(String phone) {
 		return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM account WHERE phone = :v)",
 				new MapSqlParameterSource("v", phone), Boolean.class));
+	}
+
+	public List<String> findPermissionsByAccountId(long accountId) {
+		return jdbc.query("SELECT permission_code FROM staff_permission WHERE account_id = :id",
+				new MapSqlParameterSource("id", accountId), (rs, i) -> rs.getString("permission_code"));
 	}
 
 	public long insertAccount(String email, String phone, String passwordHash, String role) {

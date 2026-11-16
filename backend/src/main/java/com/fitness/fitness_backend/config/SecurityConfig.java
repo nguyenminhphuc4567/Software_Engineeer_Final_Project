@@ -42,6 +42,7 @@ public class SecurityConfig {
 				.requestMatchers("/api/bookings/pt", "/api/bookings/*/confirm", "/api/bookings/*/reject", "/api/bookings/*/complete").hasRole("PT")
 				.requestMatchers("/api/memberships/**", "/api/bookings/**").hasRole("MEMBER")
 				.requestMatchers("/api/staff/**").hasAnyRole("ADMIN", "STAFF")
+				.requestMatchers("/api/admin/plans/**", "/api/admin/payroll/**").hasAnyRole("ADMIN", "STAFF")
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				.requestMatchers("/api/me/**").authenticated()
 				.anyRequest().authenticated())

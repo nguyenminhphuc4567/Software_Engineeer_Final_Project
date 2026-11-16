@@ -22,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/api/admin/plans")
-@PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
+@PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_PLANS')")
 @RequiredArgsConstructor
 public class AdminPlanController {
 
