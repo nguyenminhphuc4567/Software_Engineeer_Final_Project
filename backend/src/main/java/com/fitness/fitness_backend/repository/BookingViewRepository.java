@@ -27,6 +27,10 @@ public class BookingViewRepository {
 		return find("b.pt_id = :accountId", ptId);
 	}
 
+	public List<BookingDetailsDto> findAll() {
+		return jdbc.query(SELECT + " order by b.start_at desc", (rs, i) -> map(rs));
+	}
+
 	public Optional<BookingDetailsDto> findById(long bookingId) {
 		return jdbc.query(SELECT + " where b.id = :bookingId", new MapSqlParameterSource("bookingId", bookingId),
 				(rs, i) -> map(rs)).stream().findFirst();

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { mockPTs } from '../../data/mockPTs'
 import { useAppData } from '../../context/AppDataContext'
 import { api } from '../../services/http'
@@ -67,6 +67,50 @@ export default function StaffDashboard() {
     updateLoyaltyThresholds,
   } = useAppData()
 
+  // --- DỮ LIỆU ĐỒNG BỘ TRỰC TIẾP TỪ API BACKEND ---
+  const [dbMembers, setDbMembers] = useState([])
+  const [dbPTs, setDbPTs] = useState([])
+  const [dbPlans, setDbPlans] = useState([])
+  const [dbBookings, setDbBookings] = useState([])
+  const [isLoadingApi, setIsLoadingApi] = useState(false)
+
+  const reloadData = async () => {
+    setIsLoadingApi(true)
+    try {
+      const results = await Promise.allSettled([
+        api.staffMembers(),
+        api.staffPts(),
+        api.staffBookings(),
+        api.adminPlans().catch(() => api.plans()),
+      ])
+      if (results[0].status === 'fulfilled' && Array.isArray(results[0].value)) {
+        setDbMembers(results[0].value)
+      }
+      if (results[1].status === 'fulfilled' && Array.isArray(results[1].value)) {
+        setDbPTs(results[1].value)
+      }
+      if (results[2].status === 'fulfilled' && Array.isArray(results[2].value)) {
+        setDbBookings(results[2].value)
+      }
+      if (results[3].status === 'fulfilled' && Array.isArray(results[3].value)) {
+        setDbPlans(results[3].value)
+      }
+    } catch (e) {
+      console.error('Lỗi khi nạp dữ liệu Staff Dashboard từ API:', e)
+    } finally {
+      setIsLoadingApi(false)
+    }
+  }
+
+  useEffect(() => {
+    reloadData()
+  }, [])
+
+  const activeMembersList = dbMembers.length > 0 ? dbMembers : members
+  const activePTsList = dbPTs.length > 0 ? dbPTs : mockPTs
+  const activePlansList = dbPlans.length > 0 ? dbPlans : plans
+  const activeBookingsList = dbBookings.length > 0 ? dbBookings : bookings
+
   const [tab, setTab] = useState('overview')
   const currentStaff = staffAccounts.find((x) => x.id === localStorage.getItem('staffId'))
   const allowedTabs = TABS.filter(
@@ -102,16 +146,16 @@ export default function StaffDashboard() {
     window.location.assign('/login')
   }
 
-  const activeMembers = members.filter((m) => m.status === 'ACTIVE').length
-  const pendingPT = mockPTs.filter((pt) => getPTStatus(pt.id) === 'PENDING').length
-  const pendingBookings = bookings.filter((b) => b.status === 'PENDING').length
+  const activeMembers = activeMembersList.filter((m) => m.status === 'ACTIVE').length
+  const pendingPT = activePTsList.filter((pt) => (pt.status || getPTStatus(pt.id)) === 'PENDING').length
+  const pendingBookings = activeBookingsList.filter((b) => b.status === 'PENDING').length
 
   const filteredMembers = useMemo(
     () =>
-      members.filter((m) =>
+      activeMembersList.filter((m) =>
         `${m.name} ${m.email} ${m.phone} ${m.id}`.toLowerCase().includes(search.toLowerCase()),
       ),
-    [members, search],
+    [activeMembersList, search],
   )
 
   const spendByMember = useMemo(
@@ -151,13 +195,13 @@ export default function StaffDashboard() {
     [members, purchases, memberMemberships, loyaltyThresholds, search, spendFilter],
   )
 
-  const filteredPTs = mockPTs.filter((pt) =>
-    `${pt.name} ${pt.specialties.join(' ')}`.toLowerCase().includes(search.toLowerCase()),
+  const filteredPTs = activePTsList.filter((pt) =>
+    `${pt.name} ${(pt.specialties || []).join(' ')}`.toLowerCase().includes(search.toLowerCase()),
   )
-  const filteredPlans = plans.filter((p) =>
+  const filteredPlans = activePlansList.filter((p) =>
     `${p.name} ${p.description || ''}`.toLowerCase().includes(search.toLowerCase()),
   )
-  const filteredBookings = bookings
+  const filteredBookings = activeBookingsList
     .filter((b) => {
       const matchesText = `${b.id} ${b.memberName} ${b.ptName}`.toLowerCase().includes(search.toLowerCase())
       return matchesText && (bookingStatus === 'ALL' || b.status === bookingStatus)
@@ -170,30 +214,107 @@ export default function StaffDashboard() {
   }
   const run = (result, success) => notify(result?.ok ? success : result?.message || 'Thao tác không thành công.')
 
-  const cancelBookingAsStaff = async (booking, reason) => {
-    if (!/^\d+$/.test(String(booking.id))) {
-      notify('Booking này là dữ liệu demo/local, chưa có mã booking từ backend nên chưa thể hủy trên máy chủ.')
-      return
-    }
+  const handleToggleMemberStatus = async (m) => {
+    const nextStatus = m.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE'
     try {
-      await api.cancelStaffBooking(Number(booking.id), reason)
-      run(staffUpdateBooking(booking.id, { status: 'CANCELLED', staffNote: reason }), 'Đã hủy booking trên máy chủ.')
+      if (/^\d+$/.test(String(m.id))) {
+        await api.updateStaffMemberStatus(Number(m.id), nextStatus)
+      }
+      setDbMembers((prev) => prev.map((item) => (item.id === m.id ? { ...item, status: nextStatus } : item)))
+      updateMember(m.id, { status: nextStatus })
+      notify(nextStatus === 'LOCKED' ? 'Đã khóa hội viên trên máy chủ.' : 'Đã mở khóa hội viên trên máy chủ.')
+    } catch (err) {
+      notify(err.message || 'Không thể cập nhật trạng thái hội viên.')
+    }
+  }
+
+  const handleUpdatePtStatus = async (ptId, nextStatus) => {
+    try {
+      if (/^\d+$/.test(String(ptId))) {
+        await api.updateStaffPtStatus(Number(ptId), nextStatus)
+      }
+      setDbPTs((prev) => prev.map((p) => (p.id === ptId ? { ...p, status: nextStatus } : p)))
+      updatePT(ptId, { status: nextStatus })
+      notify('Đã cập nhật trạng thái PT trên máy chủ.')
+    } catch (err) {
+      notify(err.message || 'Không thể cập nhật trạng thái PT.')
+    }
+  }
+
+  const handleTogglePlanStatus = async (p) => {
+    const nextActive = p.status !== 'ACTIVE' && p.isActive !== true
+    const nextStatus = nextActive ? 'ACTIVE' : 'INACTIVE'
+    try {
+      if (/^\d+$/.test(String(p.id))) {
+        await api.updateAdminPlanStatus(Number(p.id), nextActive)
+      }
+      setDbPlans((prev) => prev.map((item) => (item.id === p.id ? { ...item, status: nextStatus, isActive: nextActive } : item)))
+      updatePlanStatus(p.id, nextStatus)
+      notify(nextActive ? 'Đã kích hoạt gói trên máy chủ.' : 'Đã ngừng áp dụng gói trên máy chủ.')
+    } catch (err) {
+      updatePlanStatus(p.id, nextStatus)
+      notify('Cập nhật gói cục bộ (API: ' + err.message + ')')
+    }
+  }
+
+  const cancelBookingAsStaff = async (booking, reason) => {
+    try {
+      if (/^\d+$/.test(String(booking.id))) {
+        await api.cancelStaffBooking(Number(booking.id), reason)
+      }
+      setDbBookings((prev) =>
+        prev.map((b) => (b.id === booking.id ? { ...b, status: 'CANCELLED', cancelReason: reason } : b)),
+      )
+      staffUpdateBooking(booking.id, { status: 'CANCELLED', staffNote: reason })
+      notify('Đã hủy booking thành công.')
     } catch (error) {
       notify(error.message || 'Không thể hủy booking trên máy chủ.')
     }
   }
 
-  const submitMember = (e) => {
+  const submitMember = async (e) => {
     e.preventDefault()
     if (!memberForm.name.trim() || !memberForm.email.trim()) return notify('Vui lòng nhập họ tên và email.')
-    run(addMember(memberForm), 'Đã thêm hội viên.')
-    setMemberForm({ name: '', email: '', phone: '' })
-    setMemberModal(false)
+    try {
+      const created = await api.createStaffMember({
+        name: memberForm.name.trim(),
+        email: memberForm.email.trim(),
+        phone: memberForm.phone.trim(),
+      })
+      setDbMembers((prev) => [created, ...prev])
+      addMember(created)
+      notify('Đã thêm hội viên trên máy chủ thành công.')
+      setMemberForm({ name: '', email: '', phone: '' })
+      setMemberModal(false)
+    } catch (err) {
+      notify(err.message || 'Không thể thêm hội viên trên máy chủ.')
+    }
   }
 
-  const submitPlan = (e) => {
+  const submitPlan = async (e) => {
     e.preventDefault()
-    run(savePlan(planForm), 'Đã lưu gói Membership.')
+    try {
+      const payload = {
+        name: planForm.name,
+        price: Number(planForm.price),
+        durationDays: Number(planForm.durationDays),
+        ptSessions: Number(planForm.ptSessions || 0),
+        benefits: planForm.description ? [planForm.description] : [],
+        terms: 'Quy định tiêu chuẩn FitHub',
+        featured: false,
+        isActive: planForm.status === 'ACTIVE',
+      }
+      if (planForm.id && /^\d+$/.test(String(planForm.id))) {
+        const updated = await api.updateAdminPlan(Number(planForm.id), payload)
+        setDbPlans((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+      } else {
+        const created = await api.createAdminPlan(payload)
+        setDbPlans((prev) => [created, ...prev])
+      }
+      run(savePlan(planForm), 'Đã lưu gói Membership trên máy chủ.')
+    } catch (err) {
+      run(savePlan(planForm), 'Đã lưu gói cục bộ (API: ' + err.message + ')')
+    }
     setPlanModal(false)
   }
 
@@ -524,14 +645,7 @@ export default function StaffDashboard() {
                             </button>
                             <button
                               className={secondary}
-                              onClick={() =>
-                                run(
-                                  updateMember(m.id, {
-                                    status: m.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE',
-                                  }),
-                                  m.status === 'ACTIVE' ? 'Đã khóa hội viên.' : 'Đã mở khóa hội viên.',
-                                )
-                              }
+                              onClick={() => handleToggleMemberStatus(m)}
                             >
                               {m.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
                             </button>
@@ -748,18 +862,18 @@ export default function StaffDashboard() {
                         </span>
                       </div>
                       <div className="mt-4 flex flex-wrap gap-2 pt-3 border-t border-slate-800">
-                        {status !== 'APPROVED' && (
+                        {status !== 'APPROVED' && status !== 'ACTIVE' && (
                           <button
                             className={primary}
-                            onClick={() => run(updatePT(pt.id, { status: 'APPROVED' }), 'Đã duyệt PT.')}
+                            onClick={() => handleUpdatePtStatus(pt.id, 'ACTIVE')}
                           >
                             Duyệt hồ sơ
                           </button>
                         )}
-                        {status === 'APPROVED' && (
+                        {(status === 'APPROVED' || status === 'ACTIVE') && (
                           <button
                             className={secondary}
-                            onClick={() => run(updatePT(pt.id, { status: 'INACTIVE' }), 'Đã tạm ngưng PT.')}
+                            onClick={() => handleUpdatePtStatus(pt.id, 'INACTIVE')}
                           >
                             Tạm ngưng
                           </button>
@@ -767,7 +881,7 @@ export default function StaffDashboard() {
                         {status === 'INACTIVE' && (
                           <button
                             className={primary}
-                            onClick={() => run(updatePT(pt.id, { status: 'APPROVED' }), 'Đã kích hoạt PT.')}
+                            onClick={() => handleUpdatePtStatus(pt.id, 'ACTIVE')}
                           >
                             Kích hoạt
                           </button>
@@ -842,12 +956,7 @@ export default function StaffDashboard() {
                       </button>
                       <button
                         className={secondary}
-                        onClick={() =>
-                          run(
-                            updatePlanStatus(p.id, p.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'),
-                            p.status === 'ACTIVE' ? 'Đã ngừng gói.' : 'Đã kích hoạt gói.',
-                          )
-                        }
+                        onClick={() => handleTogglePlanStatus(p)}
                       >
                         {p.status === 'ACTIVE' ? 'Ngừng áp dụng' : 'Kích hoạt'}
                       </button>

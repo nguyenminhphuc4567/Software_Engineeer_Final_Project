@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react'
-import { useAppData } from '../../context/AppDataContext'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../services/http'
 
 const PERMISSIONS = [
@@ -15,11 +14,14 @@ const emptyAccount = {
   name: '',
   email: '',
   phone: '',
+  title: 'Nhân viên vận hành',
+  password: '',
   permissions: ['members', 'pts', 'plans', 'bookings', 'reports'],
 }
 
 const emptyEmployee = {
   id: '',
+  accountId: null,
   name: '',
   email: '',
   phone: '',
@@ -30,6 +32,18 @@ const emptyEmployee = {
   hourlyRate: 40000,
   baseSalary: 9000000,
   showRate: 180000,
+}
+
+const emptyPlan = {
+  id: '',
+  name: '',
+  price: 500000,
+  durationDays: 30,
+  ptSessions: 0,
+  benefits: '',
+  terms: 'Áp dụng trong toàn hệ thống FitHub',
+  featured: false,
+  isActive: true,
 }
 
 const panel = 'rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl shadow-black/20 backdrop-blur-sm'
@@ -71,32 +85,90 @@ function Metric({ label, value, hint, tone = 'emerald' }) {
 }
 
 export default function AdminDashboard() {
-  const {
-    staffAccounts,
-    saveStaffAccount,
-    updateStaffAccount,
-    employees,
-    payrollRecords,
-    saveEmployee,
-    updateEmployee,
-    savePayrollRecord,
-  } = useAppData()
-
   const [tab, setTab] = useState('overview')
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState('ALL')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [month, setMonth] = useState(monthNow())
+
+  // Real backend states
+  const [employees, setEmployees] = useState([])
+  const [payrollRecords, setPayrollRecords] = useState([])
+  const [staffAccounts, setStaffAccounts] = useState([])
+  const [plans, setPlans] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  // Forms and Modals
   const [accountForm, setAccountForm] = useState(emptyAccount)
   const [employeeForm, setEmployeeForm] = useState(emptyEmployee)
+  const [planForm, setPlanForm] = useState(emptyPlan)
   const [accountModal, setAccountModal] = useState(false)
   const [employeeModal, setEmployeeModal] = useState(false)
+  const [planModal, setPlanModal] = useState(false)
+
   const [payrollDraft, setPayrollDraft] = useState({})
   const [notice, setNotice] = useState('')
 
   const notify = (message) => {
     setNotice(message)
     window.setTimeout(() => setNotice(''), 2800)
+  }
+
+  // Nạp dữ liệu thật từ Backend API
+  const loadAllData = async (targetMonth = month) => {
+    setLoading(true)
+    try {
+      const [empRes, staffRes, payRes, planRes] = await Promise.allSettled([
+        api.adminEmployees(),
+        api.adminStaff(),
+        api.adminPayroll(targetMonth),
+        api.adminPlans(),
+      ])
+
+      if (empRes.status === 'fulfilled' && Array.isArray(empRes.value)) {
+        setEmployees(empRes.value)
+      }
+      if (staffRes.status === 'fulfilled' && Array.isArray(staffRes.value)) {
+        setStaffAccounts(
+          staffRes.value.map((s) => ({
+            id: s.id,
+            name: s.fullName,
+            email: s.email,
+            phone: s.phone || '',
+            title: s.title || 'Nhân viên vận hành',
+            status: s.status,
+            permissions: s.permissions || [],
+            joinedDate: s.joinedDate,
+          })),
+        )
+      }
+      if (payRes.status === 'fulfilled' && Array.isArray(payRes.value)) {
+        setPayrollRecords(payRes.value)
+      }
+      if (planRes.status === 'fulfilled' && Array.isArray(planRes.value)) {
+        setPlans(planRes.value)
+      }
+    } catch (err) {
+      console.error('Lỗi nạp dữ liệu Admin:', err)
+      notify('Không thể đồng bộ toàn bộ dữ liệu từ máy chủ.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadAllData(month)
+  }, [])
+
+  const handleMonthChange = async (newMonth) => {
+    setMonth(newMonth)
+    setPayrollDraft({})
+    try {
+      const recs = await api.adminPayroll(newMonth)
+      if (Array.isArray(recs)) setPayrollRecords(recs)
+    } catch (e) {
+      console.error(e)
+    }
   }
 
   const staffCount = (employees || []).filter((x) => x.employeeType === 'STAFF').length
@@ -120,64 +192,88 @@ export default function AdminDashboard() {
 
   const payrollRows = useMemo(
     () =>
-      employees.map((employee) => {
-        const record = payrollRecords[`${employee.id}_${month}`] || {}
+      (employees || []).map((employee) => {
+        const accountId = employee.accountId || Number(String(employee.id).replace(/\D/g, ''))
+        const record = (payrollRecords || []).find((p) => Number(p.accountId) === Number(accountId)) || {}
         const isTrainer = employee.employeeType === 'PT'
-        const hoursWorked = Number(record.hoursWorked || 0)
-        const showsTaught = Number(record.showsTaught || 0)
+        const hoursWorked = record.hoursWorked != null ? Number(record.hoursWorked) : 0
+        const showsTaught = record.showsTaught != null ? Number(record.showsTaught) : 0
         const salary = isTrainer
           ? Number(employee.baseSalary || 0) + showsTaught * Number(employee.showRate || 0)
           : hoursWorked * Number(employee.hourlyRate || 0)
-        return { ...employee, hoursWorked, showsTaught, salary, record }
+        return { ...employee, accountId, hoursWorked, showsTaught, salary, record }
       }),
-    [employees, payrollRecords, month],
+    [employees, payrollRecords],
   )
 
   const totalPayroll = payrollRows.reduce((sum, x) => sum + x.salary, 0)
 
+  // Xử lý Hồ sơ nhân sự
   const openEmployee = (employee = null) => {
     setEmployeeForm(employee ? { ...emptyEmployee, ...employee } : { ...emptyEmployee })
     setEmployeeModal(true)
   }
 
-  const saveEmployeeForm = (e) => {
+  const saveEmployeeForm = async (e) => {
     e.preventDefault()
-    const payload = { ...employeeForm }
-    if (payload.employeeType === 'PT') {
-      payload.employmentType = 'TRAINER'
-      payload.position = payload.position || 'Personal Trainer'
-    } else {
-      payload.employmentType = payload.employmentType === 'PART_TIME' ? 'PART_TIME' : 'FULL_TIME'
-      payload.position = payload.position || 'Nhân viên vận hành'
+    const isPT = employeeForm.employeeType === 'PT'
+    const payload = {
+      name: employeeForm.name,
+      email: employeeForm.email,
+      phone: employeeForm.phone,
+      employeeType: employeeForm.employeeType,
+      employmentType: isPT ? 'TRAINER' : (employeeForm.employmentType || 'FULL_TIME'),
+      position: employeeForm.position || (isPT ? 'Personal Trainer' : 'Nhân viên vận hành'),
+      baseSalary: Number(employeeForm.baseSalary) || 0,
+      hourlyRate: Number(employeeForm.hourlyRate) || 0,
+      showRate: Number(employeeForm.showRate) || 0,
+      status: employeeForm.status || 'ACTIVE',
     }
-    const result = saveEmployee(payload)
-    if (result?.ok) {
-      notify('Đã lưu hồ sơ nhân viên và cấu hình lương.')
+
+    try {
+      const accountId = employeeForm.accountId || Number(String(employeeForm.id).replace(/\D/g, ''))
+      if (accountId) {
+        await api.updateAdminEmployee(accountId, payload)
+      } else {
+        await api.saveAdminEmployee(payload)
+      }
+      notify('Đã lưu hồ sơ nhân viên và cấu hình lương lên máy chủ.')
       setEmployeeModal(false)
-    } else notify(result?.message || 'Không thể lưu hồ sơ.')
+      const updated = await api.adminEmployees()
+      if (Array.isArray(updated)) setEmployees(updated)
+    } catch (err) {
+      notify(err.message || 'Không thể lưu hồ sơ nhân viên.')
+    }
   }
 
   const toggleEmployeeStatus = async (employee) => {
-    let next = employee.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE'
-    if (employee.employeeType === 'PT') {
-      if (!/^\d+$/.test(String(employee.id))) {
-        notify('PT này là hồ sơ demo/local, chưa có mã PT từ backend nên trạng thái chỉ có thể quản lý sau khi đồng bộ dữ liệu.')
-        return
+    const next = employee.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE'
+    const accountId = employee.accountId || Number(String(employee.id).replace(/\D/g, ''))
+    try {
+      if (employee.employeeType === 'PT' && accountId) {
+        await api.updateAdminPtStatus(accountId, next === 'ACTIVE')
       }
-      try {
-        const response = await api.updateAdminPtStatus(Number(employee.id), next === 'ACTIVE')
-        if (typeof response?.active === 'boolean') next = response.active ? 'ACTIVE' : 'LOCKED'
-      } catch (error) {
-        notify(error.message || 'Không thể cập nhật trạng thái PT trên máy chủ.')
-        return
+      if (accountId) {
+        await api.updateAdminEmployee(accountId, {
+          ...employee,
+          status: next,
+        })
       }
+      notify(`Đã cập nhật trạng thái ${employee.name}: ${statusLabel(next)}.`)
+      const updated = await api.adminEmployees()
+      if (Array.isArray(updated)) setEmployees(updated)
+    } catch (err) {
+      notify(err.message || 'Không thể cập nhật trạng thái nhân sự.')
     }
-    const result = updateEmployee(employee.id, { status: next })
-    notify(result?.ok ? `Đã cập nhật trạng thái${employee.employeeType === 'PT' ? ' PT trên máy chủ' : ''}: ${statusLabel(next)}.` : 'Không thể cập nhật trạng thái.')
   }
 
+  // Xử lý Tài khoản Staff
   const openAccount = (account = null) => {
-    setAccountForm(account ? { ...account, permissions: account.permissions || [] } : { ...emptyAccount })
+    setAccountForm(
+      account
+        ? { ...account, permissions: account.permissions || [] }
+        : { ...emptyAccount },
+    )
     setAccountModal(true)
   }
 
@@ -189,48 +285,109 @@ export default function AdminDashboard() {
         : [...old.permissions, key],
     }))
 
-  const saveAccount = (e) => {
+  const saveAccount = async (e) => {
     e.preventDefault()
-    const result = saveStaffAccount(accountForm)
-    if (result?.ok) {
-      notify(
-        accountForm.id
-          ? 'Đã cập nhật tài khoản Staff.'
-          : 'Đã tạo tài khoản Staff và thêm vào danh sách nhân sự.',
-      )
+    try {
+      if (accountForm.id) {
+        await api.updateAdminStaffPermissions(accountForm.id, accountForm.permissions)
+        notify('Đã cập nhật quyền tài khoản Staff.')
+      } else {
+        await api.createAdminStaff({
+          fullName: accountForm.name,
+          email: accountForm.email,
+          phone: accountForm.phone || '0900000000',
+          password: accountForm.password || 'Staff@123456',
+          title: accountForm.title || 'Nhân viên vận hành',
+          permissions: accountForm.permissions,
+        })
+        notify('Đã tạo tài khoản Staff mới trên máy chủ.')
+      }
       setAccountModal(false)
-    } else notify(result?.message || 'Không thể lưu tài khoản.')
+      const [staffRes, empRes] = await Promise.allSettled([api.adminStaff(), api.adminEmployees()])
+      if (staffRes.status === 'fulfilled' && Array.isArray(staffRes.value)) {
+        setStaffAccounts(
+          staffRes.value.map((s) => ({
+            id: s.id,
+            name: s.fullName,
+            email: s.email,
+            phone: s.phone || '',
+            title: s.title || 'Nhân viên vận hành',
+            status: s.status,
+            permissions: s.permissions || [],
+            joinedDate: s.joinedDate,
+          })),
+        )
+      }
+      if (empRes.status === 'fulfilled' && Array.isArray(empRes.value)) {
+        setEmployees(empRes.value)
+      }
+    } catch (err) {
+      notify(err.message || 'Không thể lưu tài khoản Staff.')
+    }
   }
 
-  const toggleAccountStatus = (account) => {
+  const toggleAccountStatus = async (account) => {
     const next = account.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE'
-    const result = updateStaffAccount(account.id, { status: next })
-    notify(result?.ok ? 'Đã cập nhật trạng thái tài khoản.' : 'Không thể cập nhật tài khoản.')
+    try {
+      await api.updateAdminStaffStatus(account.id, next)
+      notify(`Đã cập nhật trạng thái tài khoản Staff: ${statusLabel(next)}.`)
+      const staffRes = await api.adminStaff()
+      if (Array.isArray(staffRes)) {
+        setStaffAccounts(
+          staffRes.map((s) => ({
+            id: s.id,
+            name: s.fullName,
+            email: s.email,
+            phone: s.phone || '',
+            title: s.title || 'Nhân viên vận hành',
+            status: s.status,
+            permissions: s.permissions || [],
+            joinedDate: s.joinedDate,
+          })),
+        )
+      }
+    } catch (err) {
+      notify(err.message || 'Không thể cập nhật trạng thái tài khoản.')
+    }
   }
 
+  // Xử lý Bảng lương
   const getDraft = (row) =>
     payrollDraft[row.id] || { hoursWorked: row.hoursWorked, showsTaught: row.showsTaught }
 
   const setDraft = (id, key, value) =>
     setPayrollDraft((old) => ({ ...old, [id]: { ...(old[id] || {}), [key]: value } }))
 
-  const savePayroll = (row) => {
+  const savePayroll = async (row) => {
     const draft = getDraft(row)
-    const result = savePayrollRecord(
-      row.id,
-      month,
-      row.employeeType === 'PT'
-        ? { showsTaught: Number(draft.showsTaught) }
-        : { hoursWorked: Number(draft.hoursWorked) },
-    )
-    if (result?.ok) {
+    const isTrainer = row.employeeType === 'PT'
+    const hoursWorked = isTrainer ? 0 : Number(draft.hoursWorked || 0)
+    const showsTaught = isTrainer ? Number(draft.showsTaught || 0) : 0
+    const netSalary = isTrainer
+      ? Number(row.baseSalary || 0) + showsTaught * Number(row.showRate || 0)
+      : hoursWorked * Number(row.hourlyRate || 0)
+
+    try {
+      await api.saveAdminPayroll({
+        accountId: row.accountId,
+        month,
+        hoursWorked,
+        showsTaught,
+        baseSalary: row.baseSalary,
+        netSalary,
+        status: 'CONFIRMED',
+      })
       setPayrollDraft((old) => {
         const next = { ...old }
         delete next[row.id]
         return next
       })
       notify(`Đã lưu công tháng ${month} cho ${row.name}.`)
-    } else notify(result?.message || 'Không thể lưu công.')
+      const updated = await api.adminPayroll(month)
+      if (Array.isArray(updated)) setPayrollRecords(updated)
+    } catch (err) {
+      notify(err.message || 'Không thể lưu công lên máy chủ.')
+    }
   }
 
   const exportPayroll = () => {
@@ -262,15 +419,70 @@ export default function AdminDashboard() {
         r.salary,
       ]),
     ]
-    const csv =
-      '﻿' +
-      rows.map((r) => r.map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(',')).join('\n')
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
     a.download = `FitHub_BangLuong_${month}.csv`
     a.click()
     URL.revokeObjectURL(url)
+  }
+
+  // Xử lý Gói Membership
+  const openPlan = (plan = null) => {
+    setPlanForm(
+      plan
+        ? {
+            ...plan,
+            benefits: Array.isArray(plan.benefits) ? plan.benefits.join(', ') : (plan.benefits || ''),
+          }
+        : { ...emptyPlan },
+    )
+    setPlanModal(true)
+  }
+
+  const savePlan = async (e) => {
+    e.preventDefault()
+    const payload = {
+      name: planForm.name.trim(),
+      price: Number(planForm.price) || 0,
+      durationDays: Number(planForm.durationDays) || 30,
+      ptSessions: Number(planForm.ptSessions) || 0,
+      benefits: typeof planForm.benefits === 'string'
+        ? planForm.benefits.split(',').map((x) => x.trim()).filter(Boolean)
+        : (planForm.benefits || []),
+      terms: planForm.terms || '',
+      featured: Boolean(planForm.featured),
+      isActive: planForm.isActive !== false,
+    }
+
+    try {
+      if (planForm.id) {
+        await api.updateAdminPlan(planForm.id, payload)
+        notify('Đã cập nhật gói Membership trên máy chủ.')
+      } else {
+        await api.createAdminPlan(payload)
+        notify('Đã tạo gói Membership mới trên máy chủ.')
+      }
+      setPlanModal(false)
+      const updated = await api.adminPlans()
+      if (Array.isArray(updated)) setPlans(updated)
+    } catch (err) {
+      notify(err.message || 'Không thể lưu gói Membership.')
+    }
+  }
+
+  const togglePlanStatus = async (plan) => {
+    const next = !plan.isActive
+    try {
+      await api.updateAdminPlanStatus(plan.id, next)
+      notify(`Đã ${next ? 'kích hoạt' : 'ngừng áp dụng'} gói ${plan.name}.`)
+      const updated = await api.adminPlans()
+      if (Array.isArray(updated)) setPlans(updated)
+    } catch (err) {
+      notify(err.message || 'Không thể cập nhật trạng thái gói.')
+    }
   }
 
   return (
@@ -279,9 +491,9 @@ export default function AdminDashboard() {
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold tracking-[.2em] text-emerald-400">FITHUB / ADMINISTRATION</p>
-          <h2 className="mt-1 text-3xl font-black tracking-tight text-white">Quản trị nhân sự & tiền lương</h2>
+          <h2 className="mt-1 text-3xl font-black tracking-tight text-white">Quản trị trung tâm</h2>
           <p className="mt-1 max-w-2xl text-sm text-slate-400">
-            Quản lý danh sách nhân viên toàn trung tâm, loại hợp đồng, mức lương và dữ liệu tính lương theo tháng.
+            Quản trị toàn diện nhân sự, tiền lương, tài khoản phân quyền Staff và gói tập Membership.
           </p>
         </div>
         <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-3 shadow-lg">
@@ -297,6 +509,7 @@ export default function AdminDashboard() {
           ['employees', 'Danh sách nhân viên'],
           ['payroll', 'Lương & chấm công'],
           ['accounts', 'Tài khoản Staff'],
+          ['plans', 'Gói Membership'],
         ].map(([key, label]) => (
           <button
             key={key}
@@ -338,31 +551,26 @@ export default function AdminDashboard() {
                   <div key={x.id} className="flex items-center justify-between gap-3 py-3">
                     <div className="flex min-w-0 items-center gap-3">
                       <div
-                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-black ${
+                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-full font-bold ${
                           x.employeeType === 'PT'
                             ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                             : 'border border-sky-500/30 bg-sky-500/10 text-sky-400'
                         }`}
                       >
-                        {x.name?.slice(0, 1) || 'N'}
+                        {x.name?.[0] || 'N'}
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-white">{x.name}</p>
+                        <p className="truncate font-semibold text-white">{x.name}</p>
                         <p className="truncate text-xs text-slate-400">
-                          {x.position} ·{' '}
-                          {x.employeeType === 'PT'
-                            ? 'Huấn luyện viên'
-                            : x.employmentType === 'PART_TIME'
-                              ? 'Part-time'
-                              : 'Full-time'}
+                          {x.position} · {x.employeeType === 'PT' ? 'Huấn luyện viên' : x.employmentType}
                         </p>
                       </div>
                     </div>
                     <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                         x.status === 'ACTIVE'
                           ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                          : 'border border-slate-700 bg-slate-800 text-slate-400'
+                          : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
                       }`}
                     >
                       {statusLabel(x.status)}
@@ -372,30 +580,33 @@ export default function AdminDashboard() {
               </div>
             </article>
 
-            <article className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/40 via-slate-900 to-slate-900 p-6 shadow-xl">
-              <p className="text-xs font-bold tracking-wider text-emerald-400">DỰ TOÁN QUỸ LƯƠNG</p>
-              <h3 className="mt-2 text-3xl font-black text-white">{money(totalPayroll)}</h3>
-              <p className="mt-1 text-sm text-slate-400">Tổng lương tạm tính của kỳ {month}</p>
-              <div className="mt-5 space-y-3 border-t border-slate-800/80 pt-4">
+            <article className={panel}>
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 className="text-lg font-bold text-white">Dự toán quỹ lương kỳ {month}</h3>
+                <span className="text-xs font-semibold text-emerald-400">Ước tính tự động</span>
+              </div>
+              <div className="mt-5 space-y-3">
                 <div className="flex justify-between text-sm">
-                  <span className="text-slate-400">Nhân viên vận hành</span>
-                  <strong className="text-white">
+                  <span className="text-slate-400">Nhân viên tính theo giờ</span>
+                  <strong className="text-slate-200">
                     {money(
-                      payrollRows
-                        .filter((x) => x.employeeType === 'STAFF')
-                        .reduce((s, x) => s + x.salary, 0),
+                      payrollRows.filter((x) => x.employeeType === 'STAFF').reduce((s, x) => s + x.salary, 0),
                     )}
                   </strong>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-slate-400">Huấn luyện viên PT</span>
-                  <strong className="text-white">
+                  <strong className="text-slate-200">
                     {money(
-                      payrollRows
-                        .filter((x) => x.employeeType === 'PT')
-                        .reduce((s, x) => s + x.salary, 0),
+                      payrollRows.filter((x) => x.employeeType === 'PT').reduce((s, x) => s + x.salary, 0),
                     )}
                   </strong>
+                </div>
+                <div className="border-t border-slate-800 pt-3">
+                  <div className="flex justify-between">
+                    <span className="font-bold text-white">Tổng dự toán tháng</span>
+                    <strong className="text-xl font-black text-emerald-400">{money(totalPayroll)}</strong>
+                  </div>
                 </div>
               </div>
               <button onClick={() => setTab('payroll')} className={`${primary} mt-6 w-full`}>
@@ -461,45 +672,35 @@ export default function AdminDashboard() {
                               : 'border border-sky-500/30 bg-sky-500/10 text-sky-400'
                           }`}
                         >
-                          {x.name?.[0]}
+                          {x.name?.[0] || 'N'}
                         </div>
                         <div>
                           <p className="font-semibold text-white">{x.name}</p>
-                          <p className="text-xs font-mono text-slate-400">{x.id}</p>
+                          <p className="text-xs text-slate-400">{x.position}</p>
                         </div>
                       </div>
                     </td>
                     <td className="px-4 py-4">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-                          x.employeeType === 'PT'
-                            ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                            : 'border border-sky-500/30 bg-sky-500/10 text-sky-400'
-                        }`}
-                      >
+                      <span className="font-medium text-slate-200">
                         {x.employeeType === 'PT'
                           ? 'Huấn luyện viên PT'
                           : x.employmentType === 'PART_TIME'
-                            ? 'Nhân viên Part-time'
-                            : 'Nhân viên Full-time'}
+                            ? 'Part-time'
+                            : 'Full-time'}
                       </span>
-                      <p className="mt-1 text-xs text-slate-400">{x.position}</p>
                     </td>
-                    <td className="px-4 py-4">
-                      <p className="text-slate-200">{x.email}</p>
-                      <p className="text-xs text-slate-400">{x.phone || 'Chưa cập nhật'}</p>
+                    <td className="px-4 py-4 text-xs text-slate-300">
+                      <p>{x.email}</p>
+                      <p className="text-slate-400">{x.phone || '—'}</p>
                     </td>
                     <td className="px-4 py-4">
                       {x.employeeType === 'PT' ? (
-                        <>
-                          <p className="font-semibold text-emerald-400">{money(x.baseSalary)} / tháng</p>
-                          <p className="text-xs text-slate-400">{money(x.showRate)} / buổi dạy</p>
-                        </>
+                        <div>
+                          <p className="text-xs text-slate-400">Lương cứng: {money(x.baseSalary)}</p>
+                          <p className="text-xs font-semibold text-emerald-400">+{money(x.showRate)} / buổi</p>
+                        </div>
                       ) : (
-                        <>
-                          <p className="font-semibold text-emerald-400">{money(x.hourlyRate)} / giờ</p>
-                          <p className="text-xs text-slate-400">Tính theo giờ làm thực tế</p>
-                        </>
+                        <p className="text-xs font-semibold text-sky-400">{money(x.hourlyRate)} / giờ</p>
                       )}
                     </td>
                     <td className="px-4 py-4">
@@ -507,7 +708,7 @@ export default function AdminDashboard() {
                         className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                           x.status === 'ACTIVE'
                             ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                            : 'border border-slate-700 bg-slate-800 text-slate-400'
+                            : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
                         }`}
                       >
                         {statusLabel(x.status)}
@@ -516,10 +717,10 @@ export default function AdminDashboard() {
                     <td className="px-5 py-4">
                       <div className="flex gap-2">
                         <button className={secondary} onClick={() => openEmployee(x)}>
-                          Chỉnh sửa
+                          Sửa
                         </button>
                         <button className={secondary} onClick={() => toggleEmployeeStatus(x)}>
-                          {x.status === 'ACTIVE' ? 'Tạm khóa' : 'Kích hoạt'}
+                          {x.status === 'ACTIVE' ? 'Khóa' : 'Mở'}
                         </button>
                       </div>
                     </td>
@@ -527,36 +728,28 @@ export default function AdminDashboard() {
                 ))}
               </tbody>
             </table>
-            {!filteredEmployees.length && (
-              <p className="p-12 text-center text-sm text-slate-400">Không tìm thấy nhân viên phù hợp.</p>
-            )}
           </div>
-          <p className="border-t border-slate-800 px-5 py-3 text-xs text-slate-500">
-            Danh sách đồng bộ từ hồ sơ Staff hiện có và danh sách PT mẫu. Dữ liệu nhân sự bổ sung được lưu trong localStorage.
-          </p>
         </section>
       )}
 
+      {/* TAB LƯƠNG & CHẤM CÔNG */}
       {tab === 'payroll' && (
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl">
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
             <div>
-              <h3 className="text-xl font-bold text-white">Bảng lương & chấm công</h3>
+              <h3 className="text-xl font-bold text-white">Chấm công & tính lương</h3>
               <p className="mt-1 text-sm text-slate-400">
-                Số giờ, số buổi dạy và đơn giá được Admin tùy chỉnh linh hoạt theo từng nhân viên.
+                Nhập số giờ hoặc số buổi dạy thực tế trong tháng để hệ thống tự động tính lương.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <label className="text-xs font-semibold text-slate-400">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="text-xs font-semibold text-slate-300">
                 Kỳ lương
                 <input
                   type="month"
                   className={`${input} mt-1 min-w-[160px]`}
                   value={month}
-                  onChange={(e) => {
-                    setMonth(e.target.value)
-                    setPayrollDraft({})
-                  }}
+                  onChange={(e) => handleMonthChange(e.target.value)}
                 />
               </label>
               <button className={`${secondary} self-end`} onClick={exportPayroll}>
@@ -609,49 +802,41 @@ export default function AdminDashboard() {
                         <td className="px-5 py-4">
                           <p className="font-semibold text-white">{r.name}</p>
                           <p className="text-xs text-slate-400">
-                            {isPT
-                              ? 'Huấn luyện viên PT'
-                              : r.employmentType === 'PART_TIME'
-                                ? 'Part-time'
-                                : 'Full-time'}
+                            {r.position} · {isPT ? 'Huấn luyện viên PT' : r.employmentType}
                           </p>
                         </td>
-                        <td className="px-4 py-4 text-slate-300">
+                        <td className="px-4 py-4 text-xs text-slate-300">
                           {isPT ? 'Lương tháng + buổi dạy' : 'Số giờ × đơn giá/giờ'}
                         </td>
                         <td className="px-4 py-4">
-                          <label className="block max-w-[150px]">
-                            <span className="mb-1 block text-xs text-slate-400">
-                              {isPT ? 'Số buổi dạy' : 'Số giờ làm'}
-                            </span>
+                          <div className="flex items-center gap-2">
                             <input
                               type="number"
                               min="0"
-                              step="0.5"
-                              className={input}
+                              className="w-24 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-sm font-semibold text-white"
                               value={isPT ? draft.showsTaught : draft.hoursWorked}
                               onChange={(e) =>
                                 setDraft(r.id, isPT ? 'showsTaught' : 'hoursWorked', e.target.value)
                               }
                             />
-                          </label>
+                            <span className="text-xs text-slate-400">{isPT ? 'buổi' : 'giờ'}</span>
+                          </div>
                         </td>
-                        <td className="px-4 py-4">
+                        <td className="px-4 py-4 text-xs text-slate-300">
                           {isPT ? (
                             <>
-                              <p className="text-slate-200">{money(r.baseSalary)} / tháng</p>
-                              <p className="text-xs text-slate-400">{money(r.showRate)} / buổi</p>
+                              <p>Cố định: {money(r.baseSalary)}</p>
+                              <p>Buổi dạy: {money(r.showRate)}/buổi</p>
                             </>
                           ) : (
-                            <p className="text-slate-200">{money(r.hourlyRate)} / giờ</p>
+                            <p>{money(r.hourlyRate)} / giờ</p>
                           )}
                         </td>
                         <td className="px-4 py-4">
                           <strong className="text-base font-bold text-emerald-400">
                             {money(
                               isPT
-                                ? Number(r.baseSalary || 0) +
-                                    Number(draft.showsTaught || 0) * Number(r.showRate || 0)
+                                ? Number(r.baseSalary || 0) + Number(draft.showsTaught || 0) * Number(r.showRate || 0)
                                 : Number(draft.hoursWorked || 0) * Number(r.hourlyRate || 0),
                             )}
                           </strong>
@@ -667,13 +852,6 @@ export default function AdminDashboard() {
                 </tbody>
               </table>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/60 px-5 py-4">
-              <span className="text-sm text-slate-400">Tổng cộng ({payrollRows.length} nhân viên)</span>
-              <strong className="text-2xl font-black text-emerald-400">{money(totalPayroll)}</strong>
-            </div>
-          </div>
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-6 text-amber-300">
-            <strong>Cách tính trong bản demo:</strong> Nhân viên Full-time/Part-time = số giờ làm × mức lương/giờ. Huấn luyện viên PT = lương cơ bản tháng + số buổi dạy × đơn giá/buổi. Đây là bảng dự toán nội bộ; chưa tính thuế, phụ cấp, bảo hiểm, khấu trừ hoặc phê duyệt bảng lương.
           </div>
         </section>
       )}
@@ -683,21 +861,21 @@ export default function AdminDashboard() {
         <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/90 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 p-5">
             <div>
-              <h3 className="text-xl font-bold text-white">Tài khoản nhân viên vận hành</h3>
+              <h3 className="text-xl font-bold text-white">Tài khoản Staff & Phân quyền</h3>
               <p className="mt-1 text-sm text-slate-400">
-                Quản lý đăng nhập và quyền nghiệp vụ Staff. Hồ sơ PT không có tài khoản Staff tại đây.
+                Quản lý đăng nhập và quyền nghiệp vụ Staff được xác thực trực tiếp tại Backend.
               </p>
             </div>
             <button className={primary} onClick={() => openAccount()}>
-              ＋ Tạo tài khoản Staff
+              ＋ Thêm tài khoản Staff
             </button>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-sm">
+            <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-slate-950/80 text-xs uppercase tracking-wide text-slate-400 border-b border-slate-800">
                 <tr>
-                  <th className="px-5 py-3">Nhân viên</th>
-                  <th className="px-4 py-3">Liên hệ</th>
+                  <th className="px-5 py-3">Họ tên & ID</th>
+                  <th className="px-4 py-3">Email / ĐT</th>
                   <th className="px-4 py-3">Quyền được cấp</th>
                   <th className="px-4 py-3">Trạng thái</th>
                   <th className="px-5 py-3">Thao tác</th>
@@ -708,7 +886,7 @@ export default function AdminDashboard() {
                   <tr key={x.id} className="border-t border-slate-800/60 hover:bg-slate-800/30 transition">
                     <td className="px-5 py-4">
                       <p className="font-semibold text-white">{x.name}</p>
-                      <p className="text-xs font-mono text-slate-400">{x.id}</p>
+                      <p className="text-xs font-mono text-slate-400">{x.id} · {x.title}</p>
                     </td>
                     <td className="px-4 py-4">
                       <p className="text-slate-200">{x.email}</p>
@@ -755,19 +933,176 @@ export default function AdminDashboard() {
         </section>
       )}
 
+      {/* TAB GÓI MEMBERSHIP */}
+      {tab === 'plans' && (
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl">
+            <div>
+              <h3 className="text-xl font-bold text-white">Quản trị gói Membership</h3>
+              <p className="mt-1 text-sm text-slate-400">
+                Thêm mới, sửa giá, quyền lợi và kích hoạt các gói tập phục vụ bán hàng.
+              </p>
+            </div>
+            <button className={primary} onClick={() => openPlan()}>
+              ＋ Thêm gói tập
+            </button>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {plans.map((p) => (
+              <article className="rounded-xl border border-slate-800 bg-slate-950/60 p-5 flex flex-col justify-between" key={p.id}>
+                <div>
+                  <div className="flex justify-between items-start gap-2">
+                    <h3 className="font-bold text-white text-lg">{p.name}</h3>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        p.isActive
+                          ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                          : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
+                      }`}
+                    >
+                      {p.isActive ? 'Đang áp dụng' : 'Tạm dừng'}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-2xl font-black text-emerald-400">{money(p.price)}</p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    ⏱ {p.durationDays} ngày · 🏋️ {p.ptSessions || 0} buổi PT
+                  </p>
+                  {p.benefits && p.benefits.length > 0 && (
+                    <ul className="my-3 space-y-1 text-xs text-slate-300">
+                      {(Array.isArray(p.benefits) ? p.benefits : [p.benefits]).map((b, idx) => (
+                        <li key={idx} className="flex items-center gap-1.5">
+                          <span className="text-emerald-400">✓</span> {b}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {p.terms && <p className="text-xs italic text-slate-500 mt-2">{p.terms}</p>}
+                </div>
+                <div className="flex gap-2 pt-3 border-t border-slate-800 mt-4">
+                  <button className={secondary} onClick={() => openPlan(p)}>
+                    Chỉnh sửa
+                  </button>
+                  <button className={secondary} onClick={() => togglePlanStatus(p)}>
+                    {p.isActive ? 'Ngừng áp dụng' : 'Kích hoạt'}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* MODAL GÓI MEMBERSHIP */}
+      {planModal && (
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/75 backdrop-blur-sm p-4">
+          <form
+            onSubmit={savePlan}
+            className="my-8 w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl"
+          >
+            <div className="flex items-start justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="text-xl font-bold text-white">
+                  {planForm.id ? 'Chỉnh sửa gói tập' : 'Thêm gói tập mới'}
+                </h3>
+                <p className="mt-1 text-sm text-slate-400">Cấu hình thời hạn, giá bán và buổi PT.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPlanModal(false)}
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <label className="text-sm font-semibold text-slate-300 sm:col-span-2">
+                Tên gói tập
+                <input
+                  required
+                  className={`${input} mt-1`}
+                  placeholder="Ví dụ: Gói VIP 3 Tháng"
+                  value={planForm.name}
+                  onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })}
+                />
+              </label>
+              <label className="text-sm font-semibold text-slate-300">
+                Giá gói (VNĐ)
+                <input
+                  required
+                  type="number"
+                  min="0"
+                  step="10000"
+                  className={`${input} mt-1`}
+                  value={planForm.price}
+                  onChange={(e) => setPlanForm({ ...planForm, price: e.target.value })}
+                />
+              </label>
+              <label className="text-sm font-semibold text-slate-300">
+                Thời hạn (ngày)
+                <input
+                  required
+                  type="number"
+                  min="1"
+                  className={`${input} mt-1`}
+                  value={planForm.durationDays}
+                  onChange={(e) => setPlanForm({ ...planForm, durationDays: e.target.value })}
+                />
+              </label>
+              <label className="text-sm font-semibold text-slate-300 sm:col-span-2">
+                Số buổi PT đi kèm
+                <input
+                  type="number"
+                  min="0"
+                  className={`${input} mt-1`}
+                  value={planForm.ptSessions || 0}
+                  onChange={(e) => setPlanForm({ ...planForm, ptSessions: e.target.value })}
+                />
+              </label>
+              <label className="text-sm font-semibold text-slate-300 sm:col-span-2">
+                Quyền lợi (phân cách bằng dấu phẩy)
+                <textarea
+                  rows={2}
+                  className={`${input} mt-1`}
+                  placeholder="Xông hơi miễn phí, Khăn tập riêng, Tủ khóa VIP"
+                  value={planForm.benefits}
+                  onChange={(e) => setPlanForm({ ...planForm, benefits: e.target.value })}
+                />
+              </label>
+              <label className="text-sm font-semibold text-slate-300 sm:col-span-2">
+                Điều khoản ghi chú
+                <input
+                  className={`${input} mt-1`}
+                  value={planForm.terms}
+                  onChange={(e) => setPlanForm({ ...planForm, terms: e.target.value })}
+                />
+              </label>
+            </div>
+            <div className="mt-6 flex justify-end gap-2 border-t border-slate-800 pt-4">
+              <button type="button" className={secondary} onClick={() => setPlanModal(false)}>
+                Hủy
+              </button>
+              <button className={primary}>Lưu gói tập</button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* MODAL NHÂN VIÊN */}
       {employeeModal && (
         <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/75 backdrop-blur-sm p-4">
           <form
             onSubmit={saveEmployeeForm}
-            className="my-8 w-full max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl"
+            className="my-8 w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl"
           >
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
                 <h3 className="text-xl font-bold text-white">
-                  {employeeForm.id ? 'Cập nhật hồ sơ nhân viên' : 'Thêm nhân viên mới'}
+                  {employeeForm.id ? 'Chỉnh sửa hồ sơ nhân sự' : 'Thêm nhân viên mới'}
                 </h3>
-                <p className="mt-1 text-sm text-slate-400">Thiết lập loại nhân sự và cơ chế tính lương.</p>
+                <p className="mt-1 text-sm text-slate-400">
+                  Cập nhật thông tin hợp đồng và mức lương / đơn giá làm việc.
+                </p>
               </div>
               <button
                 type="button"
@@ -778,7 +1113,7 @@ export default function AdminDashboard() {
               </button>
             </div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <label className="text-sm font-semibold text-slate-300">
+              <label className="text-sm font-semibold text-slate-300 sm:col-span-2">
                 Họ và tên
                 <input
                   required
@@ -806,14 +1141,6 @@ export default function AdminDashboard() {
                 />
               </label>
               <label className="text-sm font-semibold text-slate-300">
-                Chức vụ
-                <input
-                  className={`${input} mt-1`}
-                  value={employeeForm.position || ''}
-                  onChange={(e) => setEmployeeForm({ ...employeeForm, position: e.target.value })}
-                />
-              </label>
-              <label className="text-sm font-semibold text-slate-300 sm:col-span-2">
                 Nhóm nhân sự
                 <select
                   className={`${input} mt-1`}
@@ -832,52 +1159,54 @@ export default function AdminDashboard() {
                   <option value="PT">Huấn luyện viên – Personal Trainer</option>
                 </select>
               </label>
+              <label className="text-sm font-semibold text-slate-300">
+                Vị trí / Chức vụ
+                <input
+                  className={`${input} mt-1`}
+                  value={employeeForm.position || ''}
+                  onChange={(e) => setEmployeeForm({ ...employeeForm, position: e.target.value })}
+                />
+              </label>
             </div>
             {employeeForm.employeeType === 'PT' ? (
-              <div className="mt-5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4">
+              <div className="mt-5 space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
                 <h4 className="font-bold text-emerald-400">Cơ chế lương huấn luyện viên PT</h4>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <label className="text-sm font-semibold text-slate-300">
-                    Lương cơ bản / tháng (VND)
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-slate-300">
+                    Lương cơ bản / tháng
                     <input
                       type="number"
-                      min="0"
+                      step="100000"
                       className={`${input} mt-1`}
                       value={employeeForm.baseSalary}
-                      onChange={(e) => setEmployeeForm({ ...employeeForm, baseSalary: e.target.value })}
+                      onChange={(e) => setEmployeeForm({ ...employeeForm, baseSalary: Number(e.target.value) })}
                     />
                   </label>
-                  <label className="text-sm font-semibold text-slate-300">
-                    Đơn giá mỗi buổi dạy (VND)
+                  <label className="text-xs font-semibold text-slate-300">
+                    Đơn giá / buổi dạy thực tế
                     <input
                       type="number"
-                      min="0"
+                      step="10000"
                       className={`${input} mt-1`}
                       value={employeeForm.showRate}
-                      onChange={(e) => setEmployeeForm({ ...employeeForm, showRate: e.target.value })}
+                      onChange={(e) => setEmployeeForm({ ...employeeForm, showRate: Number(e.target.value) })}
                     />
                   </label>
                 </div>
-                <p className="mt-2 text-xs text-emerald-300">
-                  Lương tháng = Lương cơ bản + Số buổi dạy trong tháng × Đơn giá/buổi.
-                </p>
               </div>
             ) : (
-              <div className="mt-5 rounded-xl border border-sky-500/20 bg-sky-500/10 p-4">
+              <div className="mt-5 space-y-3 rounded-xl border border-sky-500/30 bg-sky-500/10 p-4">
                 <h4 className="font-bold text-sky-400">Cơ chế lương nhân viên vận hành</h4>
-                <label className="mt-3 block text-sm font-semibold text-slate-300">
-                  Mức lương theo giờ (VND/giờ)
+                <label className="block text-xs font-semibold text-slate-300">
+                  Đơn giá theo giờ
                   <input
                     type="number"
-                    min="0"
+                    step="5000"
                     className={`${input} mt-1`}
                     value={employeeForm.hourlyRate}
-                    onChange={(e) => setEmployeeForm({ ...employeeForm, hourlyRate: e.target.value })}
+                    onChange={(e) => setEmployeeForm({ ...employeeForm, hourlyRate: Number(e.target.value) })}
                   />
                 </label>
-                <p className="mt-2 text-xs text-sky-300">
-                  Áp dụng riêng cho từng nhân viên Full-time hoặc Part-time. Tổng lương = Số giờ làm × Đơn giá/giờ.
-                </p>
               </div>
             )}
             <div className="mt-6 flex justify-end gap-2 border-t border-slate-800 pt-4">
@@ -923,6 +1252,16 @@ export default function AdminDashboard() {
                 />
               </label>
               <label className="text-sm font-semibold text-slate-300">
+                Chức danh
+                <input
+                  required
+                  className={`${input} mt-1`}
+                  placeholder="Ví dụ: Nhân viên vận hành"
+                  value={accountForm.title || ''}
+                  onChange={(e) => setAccountForm({ ...accountForm, title: e.target.value })}
+                />
+              </label>
+              <label className="text-sm font-semibold text-slate-300">
                 Email
                 <input
                   required
@@ -932,7 +1271,7 @@ export default function AdminDashboard() {
                   onChange={(e) => setAccountForm({ ...accountForm, email: e.target.value })}
                 />
               </label>
-              <label className="text-sm font-semibold text-slate-300 sm:col-span-2">
+              <label className="text-sm font-semibold text-slate-300">
                 Số điện thoại
                 <input
                   className={`${input} mt-1`}
@@ -940,6 +1279,20 @@ export default function AdminDashboard() {
                   onChange={(e) => setAccountForm({ ...accountForm, phone: e.target.value })}
                 />
               </label>
+              {!accountForm.id && (
+                <label className="text-sm font-semibold text-slate-300 sm:col-span-2">
+                  Mật khẩu ban đầu (tối thiểu 8 ký tự)
+                  <input
+                    required
+                    type="password"
+                    minLength={8}
+                    className={`${input} mt-1`}
+                    placeholder="Nhập mật khẩu cho nhân viên..."
+                    value={accountForm.password || ''}
+                    onChange={(e) => setAccountForm({ ...accountForm, password: e.target.value })}
+                  />
+                </label>
+              )}
             </div>
             <div className="mt-5">
               <h4 className="text-sm font-bold text-white">Quyền nghiệp vụ</h4>
@@ -979,10 +1332,6 @@ export default function AdminDashboard() {
           {notice}
         </div>
       )}
-
-      <p className="text-xs leading-5 text-slate-500">
-        Lưu ý: dữ liệu lương trong bản này là dữ liệu demo lưu tại localStorage trên trình duyệt. Đây chưa phải bảng lương chính thức; cần Backend, cơ sở dữ liệu, quy trình duyệt công và xác nhận chính sách tiền lương trước khi sử dụng thực tế.
-      </p>
     </div>
   )
 }

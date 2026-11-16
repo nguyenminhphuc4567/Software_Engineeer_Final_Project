@@ -108,6 +108,7 @@ export const api = {
   confirmBooking: (bookingId, body) => request('POST', `/api/bookings/${bookingId}/confirm`, { body }),
   rejectBooking: (bookingId, body) => request('POST', `/api/bookings/${bookingId}/reject`, { body }),
   completeBooking: (bookingId) => request('POST', `/api/bookings/${bookingId}/complete`, { body: {} }),
+  staffBookings: () => request('GET', '/api/staff/bookings'),
   cancelStaffBooking: (bookingId, reason) => request('PUT', `/api/staff/bookings/${bookingId}/cancel`, { body: { reason } }),
   updateAdminPtStatus: (ptId, active) => request('PUT', `/api/admin/pts/${ptId}/status`, { body: { active } }),
   // --- API MỚI CHO STAFF / ADMIN DASHBOARD ---
@@ -125,4 +126,8 @@ export const api = {
   staffMembers: () => request('GET', '/api/staff/members'),
   createStaffMember: (body) => request('POST', '/api/staff/members', { body }),
   updateStaffMemberStatus: (memberId, status) => request('PUT', `/api/staff/members/${memberId}/status`, { body: { status } }),
+  adminStaff: () => request('GET', '/api/admin/staff'),
+  createAdminStaff: (body) => request('POST', '/api/admin/staff', { body }),
+  updateAdminStaffStatus: (id, status) => request('PUT', `/api/admin/staff/${id}/status`, { body: { status } }),
+  updateAdminStaffPermissions: (id, permissions) => request('PUT', `/api/admin/staff/${id}/permissions`, { body: { permissions } }),
 }

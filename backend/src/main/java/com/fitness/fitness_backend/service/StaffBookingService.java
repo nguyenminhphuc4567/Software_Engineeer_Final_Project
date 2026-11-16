@@ -15,7 +15,10 @@ import com.fitness.fitness_backend.entity.AuditAction;
 import com.fitness.fitness_backend.entity.Booking;
 import com.fitness.fitness_backend.entity.BookingStatus;
 import com.fitness.fitness_backend.entity.Membership;
+import java.util.List;
+import com.fitness.fitness_backend.dto.response.BookingDetailsDto;
 import com.fitness.fitness_backend.repository.BookingRepository;
+import com.fitness.fitness_backend.repository.BookingViewRepository;
 import com.fitness.fitness_backend.repository.MembershipRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -30,9 +33,14 @@ public class StaffBookingService {
 
 	private final BookingRepository bookingRepository;
 	private final MembershipRepository membershipRepository;
+	private final BookingViewRepository bookingViewRepository;
 	private final AuditService auditService;
 
 	@Transactional
+	public List<BookingDetailsDto> getAllBookings() {
+		return bookingViewRepository.findAll();
+	}
+
 	public CancelBookingResponse cancelBooking(Long bookingId, String reason) {
 		// Khóa booking trước, rồi mới khóa membership (createBooking khóa slot rồi membership: không vòng chờ).
 		Booking booking = bookingRepository.findByIdForUpdate(bookingId)
