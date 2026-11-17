@@ -22,6 +22,7 @@ function NavigateBar() {
           { to: '/pt/dashboard', label: 'Tổng quan' },
           { to: '/pt/bookings', label: `Yêu cầu booking${pendingCount ? ` (${pendingCount})` : ''}` },
           { to: '/pt/schedule', label: 'Lịch làm việc' },
+          { to: '/pt/feedback', label: 'Phản ánh dịch vụ' },
         ]
       : [
           { to: '/member-dashboard', label: 'Tổng quan' },
@@ -30,6 +31,7 @@ function NavigateBar() {
           { to: '/my-bookings', label: 'Lịch của tôi' },
           { to: '/plans', label: 'Gói hội viên' },
           { to: '/purchase-history', label: 'Lịch sử mua hàng' },
+          { to: '/member-feedback', label: 'Phản ánh dịch vụ' },
         ]
   const home = role === 'PT' ? '/pt/dashboard' : '/member-dashboard'
 

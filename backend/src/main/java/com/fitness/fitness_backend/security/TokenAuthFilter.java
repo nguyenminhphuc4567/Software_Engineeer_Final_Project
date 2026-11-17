@@ -56,7 +56,8 @@ public class TokenAuthFilter extends OncePerRequestFilter {
 						}
 					} else if ("STAFF".equalsIgnoreCase(account.get().role())) {
 						Set<String> allowed = Set.of("members", "pts", "plans", "bookings", "reports", "payroll");
-						for (String permission : accounts.findPermissionsByAccountId(account.get().id())) {
+						List<String> perms = accounts.findPermissionsByAccountId(account.get().id());
+						for (String permission : perms) {
 							if (permission != null && allowed.contains(permission.trim().toLowerCase(Locale.ROOT))) {
 								authorities.add(new SimpleGrantedAuthority("PERM_" + permission.trim().toUpperCase(Locale.ROOT)));
 							}

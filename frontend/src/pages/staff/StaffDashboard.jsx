@@ -9,6 +9,7 @@ const TABS = [
   ['pts', 'Huấn luyện viên'],
   ['plans', 'Membership'],
   ['bookings', 'Booking'],
+  ['feedback', 'Phản ánh dịch vụ'],
 ]
 
 const money = (n) => `${Number(n || 0).toLocaleString('vi-VN')} ₫`
@@ -89,6 +90,15 @@ export default function StaffDashboard() {
       if (results[4].status === 'fulfilled' && Array.isArray(results[4].value)) {
         setPermissions(results[4].value)
       }
+      // Nạp luồng phản ánh từ Hội viên và PT
+      try {
+        const [mThreads, pThreads] = await Promise.all([
+          api.staffFeedbackThreads("MEMBER").catch(() => []),
+          api.staffFeedbackThreads("PT").catch(() => []),
+        ])
+        setMemberThreads(Array.isArray(mThreads) ? mThreads : [])
+        setPtThreads(Array.isArray(pThreads) ? pThreads : [])
+      } catch (err) {}
     } catch (e) {
       console.error('Lỗi khi nạp dữ liệu Staff Dashboard từ API:', e)
     } finally {
@@ -111,6 +121,7 @@ export default function StaffDashboard() {
   const allowedTabs = useMemo(() => {
     return TABS.filter(([key]) => {
       if (key === 'overview') return true
+      if (key === 'feedback') return true
       if (user?.role === 'ADMIN') return true
       return staffPerms.includes(key)
     })
@@ -120,6 +131,15 @@ export default function StaffDashboard() {
 
   const [search, setSearch] = useState('')
   const [bookingStatus, setBookingStatus] = useState('ALL')
+  const [feedbackRoleTab, setFeedbackRoleTab] = useState("MEMBER")
+  const [memberThreads, setMemberThreads] = useState([])
+  const [ptThreads, setPtThreads] = useState([])
+  const [activeThread, setActiveThread] = useState(null)
+  const [threadMessages, setThreadMessages] = useState([])
+  const [replyContent, setReplyContent] = useState("")
+  const [isSendingReply, setIsSendingReply] = useState(false)
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false)
+  const [feedbackSearch, setFeedbackSearch] = useState("")
   const [notice, setNotice] = useState(null) // { text: string, isError: boolean }
 
   const notify = (text, isError = false) => {
@@ -298,6 +318,49 @@ export default function StaffDashboard() {
       notify('Lỗi lưu gói Membership: ' + (err.message || 'Thao tác chưa được lưu trên máy chủ.'), true)
     }
   }
+
+    const selectThread = async (thread) => {
+    setActiveThread(thread)
+    setIsLoadingMessages(true)
+    try {
+      const msgs = await api.staffFeedbackMessages(thread.accountId)
+      setThreadMessages(Array.isArray(msgs) ? msgs : [])
+    } catch (e) {
+      notify("Lỗi tải tin nhắn: " + (e.message || "Không thể tải tin nhắn."), true)
+    } finally {
+      setIsLoadingMessages(false)
+    }
+  }
+
+  const handleSendReply = async (e) => {
+    e.preventDefault()
+    if (!replyContent.trim() || !activeThread || isSendingReply) return
+
+    const text = replyContent.trim()
+    setReplyContent("")
+    setIsSendingReply(true)
+    try {
+      const saved = await api.sendStaffFeedbackReply(activeThread.accountId, text)
+      setThreadMessages((prev) => [...prev, saved])
+      const updater = (list) =>
+        list.map((t) =>
+          t.accountId === activeThread.accountId
+            ? { ...t, lastMessage: text, lastMessageAt: new Date().toISOString() }
+            : t,
+        )
+      setMemberThreads(updater)
+      setPtThreads(updater)
+      notify("Đã gửi phản hồi thành công.")
+    } catch (err) {
+      notify("Lỗi gửi phản hồi: " + (err.message || "Thao tác chưa được gửi."), true)
+    } finally {
+      setIsSendingReply(false)
+    }
+  }
+
+  const currentThreads = (feedbackRoleTab === "MEMBER" ? memberThreads : ptThreads).filter((t) =>
+    `${t.name || ""} ${t.email || ""} ${t.phone || ""} ${t.lastMessage || ""}`.toLowerCase().includes(feedbackSearch.toLowerCase())
+  )
 
   const exportBookings = () =>
     downloadCSV(
@@ -842,6 +905,221 @@ export default function StaffDashboard() {
                 </div>
               </>
             )}
+          </section>
+        )}
+
+        {/* TAB PHẢN ÁNH DỊCH VỤ - PHÂN BIỆT RÕ 2 KHU VỰC: HỘI VIÊN VÀ PT */}
+        {tab === "feedback" && (
+          <section className={panel}>
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+              <div>
+                <h2 className="text-xl font-bold text-white">Hộp thư phản ánh dịch vụ</h2>
+                <p className="mt-1 text-xs text-slate-400">
+                  Phân loại tin nhắn phản ánh dịch vụ từ Hội viên và Huấn luyện viên (PT) đến Ban Quản lý.
+                </p>
+              </div>
+              <button
+                onClick={async () => {
+                  try {
+                    const [mThreads, pThreads] = await Promise.all([
+                      api.staffFeedbackThreads("MEMBER").catch(() => []),
+                      api.staffFeedbackThreads("PT").catch(() => []),
+                    ])
+                    setMemberThreads(Array.isArray(mThreads) ? mThreads : [])
+                    setPtThreads(Array.isArray(pThreads) ? pThreads : [])
+                    if (activeThread) {
+                      const msgs = await api.staffFeedbackMessages(activeThread.accountId)
+                      setThreadMessages(Array.isArray(msgs) ? msgs : [])
+                    }
+                    notify("Đã làm mới dữ liệu phản ánh.")
+                  } catch (e) {
+                    notify("Không thể làm mới danh sách.", true)
+                  }
+                }}
+                className={secondary}
+                title="Làm mới danh sách phản ánh"
+              >
+                ↻ Làm mới
+              </button>
+            </div>
+
+            {/* 2 KHU VỰC CHUYÊN BIỆT THEO YÊU CẦU */}
+            <div className="mb-4 flex flex-wrap gap-2 border-b border-slate-800 pb-3">
+              <button
+                onClick={() => {
+                  setFeedbackRoleTab("MEMBER")
+                  setActiveThread(null)
+                  setThreadMessages([])
+                }}
+                className={`${button} flex items-center gap-2 ${
+                  feedbackRoleTab === "MEMBER"
+                    ? "bg-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/20"
+                    : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                }`}
+              >
+                <span>👤 Tin nhắn phản ánh từ Hội viên</span>
+                <span className="rounded-full bg-slate-900/80 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
+                  {memberThreads.length}
+                </span>
+              </button>
+              <button
+                onClick={() => {
+                  setFeedbackRoleTab("PT")
+                  setActiveThread(null)
+                  setThreadMessages([])
+                }}
+                className={`${button} flex items-center gap-2 ${
+                  feedbackRoleTab === "PT"
+                    ? "bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20"
+                    : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                }`}
+              >
+                <span>🏋️ Tin nhắn phản ánh từ PT</span>
+                <span className="rounded-full bg-slate-900/80 px-2.5 py-0.5 text-xs font-bold text-amber-300">
+                  {ptThreads.length}
+                </span>
+              </button>
+            </div>
+
+            {/* BỐ CỤC KHUNG CHAT: CỘT TRÁI (DANH SÁCH HỘI THOẠI) - CỘT PHẢI (NỘI DUNG CHAT) */}
+            <div className="grid gap-4 lg:grid-cols-12 min-h-[550px]">
+              {/* CỘT TRÁI */}
+              <div className="lg:col-span-4 rounded-xl border border-slate-800 bg-slate-950/80 p-3 flex flex-col">
+                <div className="mb-3">
+                  <input
+                    className={input}
+                    placeholder={`🔍 Tìm ${feedbackRoleTab === "MEMBER" ? "hội viên" : "HLV"} phản ánh...`}
+                    value={feedbackSearch}
+                    onChange={(e) => setFeedbackSearch(e.target.value)}
+                  />
+                </div>
+                <div className="flex-1 overflow-y-auto space-y-2 pr-1 max-h-[500px]">
+                  {currentThreads.length === 0 ? (
+                    <div className="py-12 text-center text-xs text-slate-500">
+                      Chưa có phản ánh nào từ {feedbackRoleTab === "MEMBER" ? "hội viên" : "huấn luyện viên"}.
+                    </div>
+                  ) : (
+                    currentThreads.map((thread) => {
+                      const isSelected = activeThread?.accountId === thread.accountId
+                      return (
+                        <div
+                          key={thread.accountId}
+                          onClick={() => selectThread(thread)}
+                          className={`p-3 rounded-xl cursor-pointer border transition text-left ${
+                            isSelected
+                              ? "border-emerald-500/60 bg-emerald-500/10 shadow-sm"
+                              : "border-slate-800/80 bg-slate-900/60 hover:bg-slate-800/50 hover:border-slate-700"
+                          }`}
+                        >
+                          <div className="flex justify-between items-start gap-1">
+                            <strong className="text-sm font-semibold text-white truncate">{thread.name}</strong>
+                            <span className="text-[10px] text-slate-500 whitespace-nowrap">
+                              {thread.lastMessageAt ? fmtDate(thread.lastMessageAt) : ""}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-400 mt-0.5 truncate">{thread.email}</p>
+                          <p className="text-xs text-slate-300 mt-2 line-clamp-1 italic">
+                            "{thread.lastMessage || "Chưa có nội dung"}"
+                          </p>
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* CỘT PHẢI: KHUNG TRÒ CHUYỆN */}
+              <div className="lg:col-span-8 rounded-xl border border-slate-800 bg-slate-950/90 flex flex-col overflow-hidden min-h-[520px]">
+                {activeThread ? (
+                  <>
+                    <div className="p-3.5 border-b border-slate-800 bg-slate-900/60 flex items-center justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <strong className="text-white text-base">{activeThread.name}</strong>
+                          <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${
+                            activeThread.role === "MEMBER"
+                              ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                              : "border border-amber-500/30 bg-amber-500/10 text-amber-400"
+                          }`}>
+                            {activeThread.role === "MEMBER" ? "Hội viên" : "Huấn luyện viên"}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          Email: {activeThread.email} {activeThread.phone ? `· SĐT: ${activeThread.phone}` : ""}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => selectThread(activeThread)}
+                        className={secondary}
+                        style={{ padding: "4px 10px", fontSize: 12 }}
+                      >
+                        ↻ Nạp lại
+                      </button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[420px]">
+                      {isLoadingMessages ? (
+                        <p className="text-center text-xs text-slate-500 py-10">Đang tải tin nhắn…</p>
+                      ) : threadMessages.length === 0 ? (
+                        <p className="text-center text-xs text-slate-500 py-10">Chưa có tin nhắn trong cuộc trò chuyện này.</p>
+                      ) : (
+                        threadMessages.map((msg) => {
+                          const isStaff = msg.isStaffReply || msg.staffReply
+                          return (
+                            <div
+                              key={msg.id}
+                              className={`flex flex-col max-w-[80%] ${
+                                isStaff ? "ml-auto items-end" : "mr-auto items-start"
+                              }`}
+                            >
+                              <span className="text-[11px] text-slate-400 mb-1">
+                                {isStaff ? `🛡️ ${msg.senderName || "Staff FitHub"}` : msg.senderName} · {fmtDate(msg.createdAt)}
+                              </span>
+                              <div
+                                className={`p-3 rounded-2xl text-sm leading-relaxed ${
+                                  isStaff
+                                    ? "bg-emerald-500 text-slate-950 font-medium rounded-tr-sm"
+                                    : "bg-slate-800 text-slate-100 border border-slate-700/80 rounded-tl-sm"
+                                }`}
+                              >
+                                {msg.content}
+                              </div>
+                            </div>
+                          )
+                        })
+                      )}
+                    </div>
+
+                    <form onSubmit={handleSendReply} className="p-3 border-t border-slate-800 bg-slate-900/70 flex gap-2">
+                      <input
+                        className={input}
+                        placeholder={`Nhập phản hồi gửi đến ${activeThread.name}...`}
+                        value={replyContent}
+                        onChange={(e) => setReplyContent(e.target.value)}
+                        disabled={isSendingReply}
+                      />
+                      <button
+                        type="submit"
+                        disabled={isSendingReply || !replyContent.trim()}
+                        className={primary}
+                      >
+                        {isSendingReply ? "Đang gửi…" : "Gửi phản hồi"}
+                      </button>
+                    </form>
+                  </>
+                ) : (
+                  <div className="flex-1 grid place-items-center p-8 text-center text-slate-500">
+                    <div>
+                      <div className="text-4xl mb-2">💬</div>
+                      <p className="text-sm font-medium text-slate-300">Chọn một cuộc trò chuyện để mở khung chat</p>
+                      <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                        Chọn một phản ánh từ danh sách {feedbackRoleTab === "MEMBER" ? "Hội viên" : "Huấn luyện viên"} bên trái để xem nội dung và gửi phản hồi.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </section>
         )}
 

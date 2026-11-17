@@ -19,6 +19,8 @@ import MyBooking from './pages/member/My_Booking'
 import TrainingPackList from './pages/member/Training_Pack_List'
 import MemberDashboard from './pages/member/MemberDashboard'
 import PurchaseHistory from './pages/member/PurchaseHistory'
+import MemberFeedback from './pages/member/MemberFeedback'
+import PTFeedback from './pages/PT/PTFeedback'
 
 // PT
 import PTBookings from './pages/pt/PT_Bookings'
@@ -105,11 +107,13 @@ export default function App() {
             <Route path="/packs" element={<RequireRole roles={['MEMBER']}><TrainingPackList /></RequireRole>} />
             <Route path="/member-dashboard" element={<RequireRole roles={['MEMBER']}><MemberDashboard /></RequireRole>} />
             <Route path="/purchase-history" element={<RequireRole roles={['MEMBER']}><PurchaseHistory /></RequireRole>} />
+            <Route path="/member-feedback" element={<RequireRole roles={['MEMBER']}><MemberFeedback /></RequireRole>} />
 
             {/* PT */}
             <Route path="/pt/dashboard" element={<RequireRole roles={['PT']}><PTDashboard /></RequireRole>} />
             <Route path="/pt/bookings" element={<RequireRole roles={['PT']}><PTBookings /></RequireRole>} />
             <Route path="/pt/schedule" element={<RequireRole roles={['PT']}><PTSchedule /></RequireRole>} />
+            <Route path="/pt/feedback" element={<RequireRole roles={['PT']}><PTFeedback /></RequireRole>} />
           </Route>
 
           <Route path="*" element={<div style={{ color: '#fff', padding: 40 }}>404 - Không tìm thấy trang</div>} />
