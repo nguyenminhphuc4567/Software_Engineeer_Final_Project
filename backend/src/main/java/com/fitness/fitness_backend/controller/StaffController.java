@@ -39,4 +39,16 @@ public class StaffController {
 			@Valid @RequestBody CancelBookingRequest request) {
 		return ResponseEntity.ok(staffBookingService.cancelBooking(bookingId, request.reason()));
 	}
+
+	private final com.fitness.fitness_backend.repository.jdbc.AccountJdbcRepository accounts;
+
+	@GetMapping("/permissions")
+	public ResponseEntity<List<String>> getStaffPermissions() {
+		com.fitness.fitness_backend.security.AuthPrincipal who = com.fitness.fitness_backend.security.CurrentUser.require();
+		if ("ADMIN".equalsIgnoreCase(who.role())) {
+			return ResponseEntity.ok(List.of("members", "pts", "plans", "bookings", "reports", "payroll"));
+		}
+		return ResponseEntity.ok(accounts.findPermissionsByAccountId(who.accountId()));
+	}
+
 }

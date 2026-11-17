@@ -1,13 +1,11 @@
 import { useMemo, useState, useEffect } from 'react'
-import { mockPTs } from '../../data/mockPTs'
-import { useAppData } from '../../context/AppDataContext'
+import { useAuth } from '../../context/AuthContext'
 import { api } from '../../services/http'
 import { fmtDate } from '../../utils/datetime'
 
 const TABS = [
   ['overview', 'Tổng quan'],
   ['members', 'Hội viên'],
-  ['customers', 'Khách hàng & chi tiêu'],
   ['pts', 'Huấn luyện viên'],
   ['plans', 'Membership'],
   ['bookings', 'Booking'],
@@ -31,7 +29,7 @@ const statusLabel = (s) =>
 
 function downloadCSV(rows, filename) {
   const csv =
-    '﻿' +
+    '\uFEFF' +
     rows.map((row) => row.map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(',')).join('\n')
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
   const a = document.createElement('a')
@@ -48,31 +46,15 @@ const secondary = `${button} border border-slate-700 bg-slate-800/80 text-slate-
 const input = 'w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition'
 
 export default function StaffDashboard() {
-  const {
-    members,
-    bookings,
-    plans,
-    staffAccounts,
-    updateMember,
-    addMember,
-    updatePT,
-    getPTStatus,
-    getPTProfile,
-    savePlan,
-    updatePlanStatus,
-    staffUpdateBooking,
-    purchases,
-    memberMemberships,
-    loyaltyThresholds,
-    updateLoyaltyThresholds,
-  } = useAppData()
+  const { user, logout } = useAuth()
 
-  // --- DỮ LIỆU ĐỒNG BỘ TRỰC TIẾP TỪ API BACKEND ---
+  // --- DỮ LIỆU ĐỒNG BỘ 100% TỪ API BACKEND (KHÔNG FALLBACK SANG MOCK DATA) ---
   const [dbMembers, setDbMembers] = useState([])
   const [dbPTs, setDbPTs] = useState([])
   const [dbPlans, setDbPlans] = useState([])
   const [dbBookings, setDbBookings] = useState([])
-  const [isLoadingApi, setIsLoadingApi] = useState(false)
+  const [permissions, setPermissions] = useState([])
+  const [isLoadingApi, setIsLoadingApi] = useState(true)
 
   const reloadData = async () => {
     setIsLoadingApi(true)
@@ -82,18 +64,30 @@ export default function StaffDashboard() {
         api.staffPts(),
         api.staffBookings(),
         api.adminPlans().catch(() => api.plans()),
+        api.staffPermissions().catch(() => null),
       ])
       if (results[0].status === 'fulfilled' && Array.isArray(results[0].value)) {
         setDbMembers(results[0].value)
+      } else {
+        setDbMembers([])
       }
       if (results[1].status === 'fulfilled' && Array.isArray(results[1].value)) {
         setDbPTs(results[1].value)
+      } else {
+        setDbPTs([])
       }
       if (results[2].status === 'fulfilled' && Array.isArray(results[2].value)) {
         setDbBookings(results[2].value)
+      } else {
+        setDbBookings([])
       }
       if (results[3].status === 'fulfilled' && Array.isArray(results[3].value)) {
         setDbPlans(results[3].value)
+      } else {
+        setDbPlans([])
+      }
+      if (results[4].status === 'fulfilled' && Array.isArray(results[4].value)) {
+        setPermissions(results[4].value)
       }
     } catch (e) {
       console.error('Lỗi khi nạp dữ liệu Staff Dashboard từ API:', e)
@@ -106,26 +100,33 @@ export default function StaffDashboard() {
     reloadData()
   }, [])
 
-  const activeMembersList = dbMembers.length > 0 ? dbMembers : members
-  const activePTsList = dbPTs.length > 0 ? dbPTs : mockPTs
-  const activePlansList = dbPlans.length > 0 ? dbPlans : plans
-  const activeBookingsList = dbBookings.length > 0 ? dbBookings : bookings
+  // Nạp quyền từ server (nếu chưa nạp xong thì đọc từ user.permissions đã xác thực)
+  const staffPerms = useMemo(() => {
+    if (permissions && permissions.length > 0) return permissions
+    if (user?.permissions && Array.isArray(user.permissions)) return user.permissions
+    return []
+  }, [permissions, user])
 
   const [tab, setTab] = useState('overview')
-  const currentStaff = staffAccounts.find((x) => x.id === localStorage.getItem('staffId'))
-  const allowedTabs = TABS.filter(
-    ([key]) =>
-      key === 'overview' ||
-      (key === 'customers'
-        ? (currentStaff?.permissions || []).includes('members')
-        : (currentStaff?.permissions || []).includes(key)),
-  )
-  const canExportReports = (currentStaff?.permissions || []).includes('reports')
+  const allowedTabs = useMemo(() => {
+    return TABS.filter(([key]) => {
+      if (key === 'overview') return true
+      if (user?.role === 'ADMIN') return true
+      return staffPerms.includes(key)
+    })
+  }, [staffPerms, user])
+
+  const canExportReports = user?.role === 'ADMIN' || staffPerms.includes('reports') || staffPerms.includes('bookings')
+
   const [search, setSearch] = useState('')
   const [bookingStatus, setBookingStatus] = useState('ALL')
-  const [spendFilter, setSpendFilter] = useState('ALL')
-  const [tierForm, setTierForm] = useState(loyaltyThresholds)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(null) // { text: string, isError: boolean }
+
+  const notify = (text, isError = false) => {
+    setNotice({ text, isError })
+    window.setTimeout(() => setNotice(null), isError ? 4500 : 2800)
+  }
+
   const [memberModal, setMemberModal] = useState(false)
   const [memberForm, setMemberForm] = useState({ name: '', email: '', phone: '' })
   const [planModal, setPlanModal] = useState(false)
@@ -140,104 +141,89 @@ export default function StaffDashboard() {
   })
 
   const handleLogout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('role')
-    localStorage.removeItem('staffId')
+    logout()
     window.location.assign('/login')
   }
 
-  const activeMembers = activeMembersList.filter((m) => m.status === 'ACTIVE').length
-  const pendingPT = activePTsList.filter((pt) => (pt.status || getPTStatus(pt.id)) === 'PENDING').length
-  const pendingBookings = activeBookingsList.filter((b) => b.status === 'PENDING').length
+  const activeMembersCount = dbMembers.filter((m) => m.status === 'ACTIVE').length
+  const pendingPTCount = dbPTs.filter((pt) => pt.status === 'PENDING').length
+  const pendingBookingsCount = dbBookings.filter((b) => b.status === 'PENDING').length
 
   const filteredMembers = useMemo(
     () =>
-      activeMembersList.filter((m) =>
-        `${m.name} ${m.email} ${m.phone} ${m.id}`.toLowerCase().includes(search.toLowerCase()),
+      dbMembers.filter((m) =>
+        `${m.name || m.fullName || ''} ${m.email || ''} ${m.phone || ''} ${m.id || ''}`.toLowerCase().includes(search.toLowerCase()),
       ),
-    [activeMembersList, search],
+    [dbMembers, search],
   )
 
-  const spendByMember = useMemo(
+  const filteredPTs = useMemo(
     () =>
-      members
-        .map((m) => {
-          const history = purchases.filter((p) => p.memberId === m.id)
-          const total = history
-            .filter((p) => p.status === 'PAID')
-            .reduce((sum, p) => sum + Number(p.amount || 0), 0)
-          const membershipInfo = memberMemberships[m.id]
-          const daysLeft = membershipInfo?.endDate
-            ? Math.max(
-                0,
-                Math.ceil((new Date(`${membershipInfo.endDate}T23:59:59`) - new Date()) / 86400000),
-              )
-            : 0
-          const thresholds = loyaltyThresholds || { silver: 5000000, gold: 15000000, platinum: 30000000 }
-          const tier =
-            total >= thresholds.platinum
-              ? 'Platinum'
-              : total >= thresholds.gold
-                ? 'Gold'
-                : total >= thresholds.silver
-                  ? 'Silver'
-                  : 'Bronze'
-          return { ...m, history, total, membershipInfo, daysLeft, tier }
+      dbPTs.filter((pt) =>
+        `${pt.name || pt.fullName || ''} ${(pt.specialties || []).join(' ')}`.toLowerCase().includes(search.toLowerCase()),
+      ),
+    [dbPTs, search],
+  )
+
+  const filteredPlans = useMemo(
+    () =>
+      dbPlans.filter((p) =>
+        `${p.name || ''} ${p.description || ''}`.toLowerCase().includes(search.toLowerCase()),
+      ),
+    [dbPlans, search],
+  )
+
+  const filteredBookings = useMemo(
+    () =>
+      dbBookings
+        .filter((b) => {
+          const matchesText = `${b.id || ''} ${b.memberName || ''} ${b.ptName || ''}`.toLowerCase().includes(search.toLowerCase())
+          return matchesText && (bookingStatus === 'ALL' || b.status === bookingStatus)
         })
-        .filter((m) =>
-          `${m.name} ${m.email} ${m.phone} ${m.id}`.toLowerCase().includes(search.toLowerCase()),
-        )
-        .filter(
-          (m) =>
-            spendFilter === 'ALL' ||
-            (spendFilter === 'UNDER_5M' ? m.total < 5000000 : m.tier === spendFilter),
-        ),
-    [members, purchases, memberMemberships, loyaltyThresholds, search, spendFilter],
+        .sort((a, b) => `${b.date || ''}${b.start || ''}`.localeCompare(`${a.date || ''}${a.start || ''}`)),
+    [dbBookings, search, bookingStatus],
   )
 
-  const filteredPTs = activePTsList.filter((pt) =>
-    `${pt.name} ${(pt.specialties || []).join(' ')}`.toLowerCase().includes(search.toLowerCase()),
-  )
-  const filteredPlans = activePlansList.filter((p) =>
-    `${p.name} ${p.description || ''}`.toLowerCase().includes(search.toLowerCase()),
-  )
-  const filteredBookings = activeBookingsList
-    .filter((b) => {
-      const matchesText = `${b.id} ${b.memberName} ${b.ptName}`.toLowerCase().includes(search.toLowerCase())
-      return matchesText && (bookingStatus === 'ALL' || b.status === bookingStatus)
-    })
-    .sort((a, b) => `${b.date}${b.start}`.localeCompare(`${a.date}${a.start}`))
-
-  const notify = (message) => {
-    setNotice(message)
-    window.setTimeout(() => setNotice(''), 2800)
-  }
-  const run = (result, success) => notify(result?.ok ? success : result?.message || 'Thao tác không thành công.')
-
+  // --- CÁC THAO TÁC GHI DỮ LIỆU: BẢO LƯU LỖI SERVER, TUYỆT ĐỐI KHÔNG GHI ÂM THẦM VÀO LOCALSTORAGE ---
   const handleToggleMemberStatus = async (m) => {
     const nextStatus = m.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE'
     try {
-      if (/^\d+$/.test(String(m.id))) {
-        await api.updateStaffMemberStatus(Number(m.id), nextStatus)
-      }
+      await api.updateStaffMemberStatus(Number(m.id), nextStatus)
       setDbMembers((prev) => prev.map((item) => (item.id === m.id ? { ...item, status: nextStatus } : item)))
-      updateMember(m.id, { status: nextStatus })
-      notify(nextStatus === 'LOCKED' ? 'Đã khóa hội viên trên máy chủ.' : 'Đã mở khóa hội viên trên máy chủ.')
+      notify(nextStatus === 'LOCKED' ? 'Đã khóa hội viên trên máy chủ thành công.' : 'Đã mở khóa hội viên trên máy chủ thành công.')
     } catch (err) {
-      notify(err.message || 'Không thể cập nhật trạng thái hội viên.')
+      notify('Lỗi máy chủ: ' + (err.message || 'Không thể cập nhật trạng thái hội viên.'), true)
+    }
+  }
+
+  const handleEditMember = async (m) => {
+    const currentName = m.name || m.fullName || ''
+    const name = window.prompt('Họ tên hội viên:', currentName)
+    if (name === null) return
+    const phone = window.prompt('Số điện thoại:', m.phone || '')
+    if (phone === null) return
+
+    try {
+      const updated = await api.updateStaffMember(Number(m.id), {
+        name: name.trim(),
+        phone: phone.trim(),
+      })
+      setDbMembers((prev) =>
+        prev.map((item) => (item.id === m.id ? { ...item, name: updated.name || name.trim(), phone: updated.phone || phone.trim() } : item)),
+      )
+      notify('Đã cập nhật thông tin hội viên trên máy chủ thành công.')
+    } catch (err) {
+      notify('Lỗi cập nhật hội viên: ' + (err.message || 'Thao tác chưa được lưu trên máy chủ.'), true)
     }
   }
 
   const handleUpdatePtStatus = async (ptId, nextStatus) => {
     try {
-      if (/^\d+$/.test(String(ptId))) {
-        await api.updateStaffPtStatus(Number(ptId), nextStatus)
-      }
+      await api.updateStaffPtStatus(Number(ptId), nextStatus)
       setDbPTs((prev) => prev.map((p) => (p.id === ptId ? { ...p, status: nextStatus } : p)))
-      updatePT(ptId, { status: nextStatus })
-      notify('Đã cập nhật trạng thái PT trên máy chủ.')
+      notify('Đã cập nhật trạng thái PT trên máy chủ thành công.')
     } catch (err) {
-      notify(err.message || 'Không thể cập nhật trạng thái PT.')
+      notify('Lỗi cập nhật PT: ' + (err.message || 'Không thể cập nhật trạng thái PT trên máy chủ.'), true)
     }
   }
 
@@ -245,36 +231,31 @@ export default function StaffDashboard() {
     const nextActive = p.status !== 'ACTIVE' && p.isActive !== true
     const nextStatus = nextActive ? 'ACTIVE' : 'INACTIVE'
     try {
-      if (/^\d+$/.test(String(p.id))) {
-        await api.updateAdminPlanStatus(Number(p.id), nextActive)
-      }
+      await api.updateAdminPlanStatus(Number(p.id), nextActive)
       setDbPlans((prev) => prev.map((item) => (item.id === p.id ? { ...item, status: nextStatus, isActive: nextActive } : item)))
-      updatePlanStatus(p.id, nextStatus)
       notify(nextActive ? 'Đã kích hoạt gói trên máy chủ.' : 'Đã ngừng áp dụng gói trên máy chủ.')
     } catch (err) {
-      updatePlanStatus(p.id, nextStatus)
-      notify('Cập nhật gói cục bộ (API: ' + err.message + ')')
+      notify('Lỗi đổi trạng thái gói: ' + (err.message || 'Thao tác chưa được lưu trên máy chủ.'), true)
     }
   }
 
   const cancelBookingAsStaff = async (booking, reason) => {
     try {
-      if (/^\d+$/.test(String(booking.id))) {
-        await api.cancelStaffBooking(Number(booking.id), reason)
-      }
+      await api.cancelStaffBooking(Number(booking.id), reason)
       setDbBookings((prev) =>
         prev.map((b) => (b.id === booking.id ? { ...b, status: 'CANCELLED', cancelReason: reason } : b)),
       )
-      staffUpdateBooking(booking.id, { status: 'CANCELLED', staffNote: reason })
-      notify('Đã hủy booking thành công.')
+      notify('Đã hủy booking trên máy chủ thành công.')
     } catch (error) {
-      notify(error.message || 'Không thể hủy booking trên máy chủ.')
+      notify('Lỗi hủy booking: ' + (error.message || 'Không thể hủy booking trên máy chủ.'), true)
     }
   }
 
   const submitMember = async (e) => {
     e.preventDefault()
-    if (!memberForm.name.trim() || !memberForm.email.trim()) return notify('Vui lòng nhập họ tên và email.')
+    if (!memberForm.name.trim() || !memberForm.email.trim()) {
+      return notify('Vui lòng nhập họ tên và email.', true)
+    }
     try {
       const created = await api.createStaffMember({
         name: memberForm.name.trim(),
@@ -282,12 +263,11 @@ export default function StaffDashboard() {
         phone: memberForm.phone.trim(),
       })
       setDbMembers((prev) => [created, ...prev])
-      addMember(created)
-      notify('Đã thêm hội viên trên máy chủ thành công.')
+      notify('Đã thêm hội viên mới trên máy chủ thành công.')
       setMemberForm({ name: '', email: '', phone: '' })
       setMemberModal(false)
     } catch (err) {
-      notify(err.message || 'Không thể thêm hội viên trên máy chủ.')
+      notify('Lỗi thêm hội viên: ' + (err.message || 'Thao tác chưa được lưu trên máy chủ.'), true)
     }
   }
 
@@ -307,15 +287,16 @@ export default function StaffDashboard() {
       if (planForm.id && /^\d+$/.test(String(planForm.id))) {
         const updated = await api.updateAdminPlan(Number(planForm.id), payload)
         setDbPlans((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+        notify('Đã cập nhật gói Membership trên máy chủ thành công.')
       } else {
         const created = await api.createAdminPlan(payload)
         setDbPlans((prev) => [created, ...prev])
+        notify('Đã tạo mới gói Membership trên máy chủ thành công.')
       }
-      run(savePlan(planForm), 'Đã lưu gói Membership trên máy chủ.')
+      setPlanModal(false)
     } catch (err) {
-      run(savePlan(planForm), 'Đã lưu gói cục bộ (API: ' + err.message + ')')
+      notify('Lỗi lưu gói Membership: ' + (err.message || 'Thao tác chưa được lưu trên máy chủ.'), true)
     }
-    setPlanModal(false)
   }
 
   const exportBookings = () =>
@@ -336,46 +317,15 @@ export default function StaffDashboard() {
       'fithub-bookings.csv',
     )
 
-  const exportCustomers = () =>
-    downloadCSV(
-      [
-        [
-          'Mã hội viên',
-          'Họ tên',
-          'Email',
-          'Điện thoại',
-          'Tổng chi tiêu đã thanh toán',
-          'Hạng',
-          'Gói hiện tại',
-          'Ngày hết hạn',
-          'Số ngày còn lại',
-          'Số giao dịch',
-        ],
-        ...spendByMember.map((m) => [
-          m.id,
-          m.name,
-          m.email,
-          m.phone,
-          m.total,
-          m.tier,
-          m.membershipInfo?.planName || '',
-          m.membershipInfo?.endDate || '',
-          m.daysLeft,
-          m.history.length,
-        ]),
-      ],
-      'fithub-customer-spending.csv',
-    )
-
   return (
-    <main className="min-h-screen bg-[var(--slate-950)] px-4 py-8 text-slate-100 md:px-8">
+    <main className="min-h-screen bg-slate-950 p-4 text-slate-100 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
-        {/* Header với thương hiệu FitHub và Đăng xuất */}
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-6">
+        {/* Header điều hành */}
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/90 p-4 shadow-xl">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500 text-lg font-black text-slate-950 shadow-md shadow-emerald-500/20">
-              F
-            </span>
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500 font-black text-slate-950 shadow-md shadow-emerald-500/30">
+              ⚡
+            </div>
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xl font-black tracking-tight text-white">
@@ -386,13 +336,18 @@ export default function StaffDashboard() {
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-400">
-                {currentStaff ? `Nhân viên: ${currentStaff.name} (${currentStaff.email})` : 'Khu vực quản lý vận hành trung tâm'}
+                {user ? `Nhân viên: ${user.fullName || user.email} (${user.email}) · Quyền server: ${staffPerms.join(', ') || 'Mặc định'}` : 'Khu vực quản lý vận hành trung tâm'}
               </p>
             </div>
           </div>
-          <button onClick={handleLogout} className={secondary} title="Đăng xuất khỏi hệ thống">
-            Đăng xuất
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={reloadData} className={secondary} title="Nạp lại dữ liệu từ máy chủ">
+              ↻ Làm mới
+            </button>
+            <button onClick={handleLogout} className={secondary} title="Đăng xuất khỏi hệ thống">
+              Đăng xuất
+            </button>
+          </div>
         </header>
 
         {/* Tiêu đề phân hệ */}
@@ -400,7 +355,7 @@ export default function StaffDashboard() {
           <p className="text-xs font-bold tracking-[.2em] text-emerald-400">FITHUB CENTER · STAFF SPACE</p>
           <h1 className="mt-1 text-3xl font-black tracking-tight text-white">Quản lý vận hành</h1>
           <p className="mt-1 text-sm text-slate-400">
-            Quản lý hội viên, huấn luyện viên, Membership và lịch đặt PT theo nghiệp vụ FitHub.
+            Dữ liệu được nạp và lưu trữ trực tiếp trên máy chủ backend FitHub.
           </p>
         </div>
 
@@ -429,14 +384,16 @@ export default function StaffDashboard() {
           <>
             <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {[
-                ['Tổng hội viên', members.length, 'Tất cả tài khoản hội viên', 'emerald'],
-                ['Hội viên hoạt động', activeMembers, 'Có thể sử dụng dịch vụ', 'emerald'],
-                ['PT chờ duyệt', pendingPT, 'Hồ sơ cần xử lý', 'amber'],
-                ['Booking chờ xử lý', pendingBookings, 'Yêu cầu đặt lịch mới', 'sky'],
+                ['Tổng hội viên', dbMembers.length, 'Tài khoản máy chủ', 'emerald'],
+                ['Hội viên hoạt động', activeMembersCount, 'Có thể sử dụng dịch vụ', 'emerald'],
+                ['PT chờ duyệt', pendingPTCount, 'Hồ sơ cần xử lý', 'amber'],
+                ['Booking chờ xử lý', pendingBookingsCount, 'Yêu cầu đặt lịch mới', 'sky'],
               ].map(([label, value, hint, tone]) => (
                 <article className={panel} key={label}>
                   <p className="text-sm font-medium text-slate-400">{label}</p>
-                  <strong className="mt-2 block text-3xl font-black text-white">{value}</strong>
+                  <strong className="mt-2 block text-3xl font-black text-white">
+                    {isLoadingApi ? '…' : value}
+                  </strong>
                   <span
                     className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                       tone === 'amber'
@@ -459,70 +416,76 @@ export default function StaffDashboard() {
                   <span className="text-xs text-slate-400">5 lịch gần nhất</span>
                 </div>
                 <div className="mt-4 space-y-3">
-                  {[...bookings]
-                    .sort((a, b) => `${b.date}${b.start}`.localeCompare(`${a.date}${a.start}`))
-                    .slice(0, 5)
-                    .map((b) => (
-                      <div
-                        className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/60 pb-3"
-                        key={b.id}
-                      >
-                        <div>
-                          <p className="text-sm font-semibold text-white">
-                            {b.memberName} <span className="text-slate-400">· HLV {b.ptName}</span>
-                          </p>
-                          <p className="text-xs text-slate-400">
-                            📅 {fmtDate(b.date)} · ⏰ {b.start}–{b.end}
-                          </p>
-                        </div>
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            b.status === 'CONFIRMED' || b.status === 'APPROVED'
-                              ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                              : b.status === 'PENDING'
-                                ? 'border border-amber-500/30 bg-amber-500/10 text-amber-400'
-                                : b.status === 'COMPLETED'
-                                  ? 'border border-sky-500/30 bg-sky-500/10 text-sky-400'
-                                  : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
-                          }`}
+                  {isLoadingApi ? (
+                    <p className="py-6 text-center text-xs text-slate-400">Đang tải lịch đặt từ máy chủ…</p>
+                  ) : dbBookings.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-slate-400">Chưa có lịch đặt phòng / PT nào trên máy chủ.</p>
+                  ) : (
+                    [...dbBookings]
+                      .sort((a, b) => `${b.date || ''}${b.start || ''}`.localeCompare(`${a.date || ''}${a.start || ''}`))
+                      .slice(0, 5)
+                      .map((b) => (
+                        <div
+                          className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/60 pb-3"
+                          key={b.id}
                         >
-                          {statusLabel(b.status)}
-                        </span>
-                      </div>
-                    ))}
+                          <div>
+                            <p className="text-sm font-semibold text-white">
+                              {b.memberName} <span className="text-slate-400">· HLV {b.ptName}</span>
+                            </p>
+                            <p className="text-xs text-slate-400">
+                              📅 {fmtDate(b.date)} · ⏰ {b.start}–{b.end}
+                            </p>
+                          </div>
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                              b.status === 'CONFIRMED' || b.status === 'APPROVED'
+                                ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                                : b.status === 'PENDING'
+                                  ? 'border border-amber-500/30 bg-amber-500/10 text-amber-400'
+                                  : 'border border-slate-700 bg-slate-800 text-slate-400'
+                            }`}
+                          >
+                            {statusLabel(b.status)}
+                          </span>
+                        </div>
+                      ))
+                  )}
                 </div>
-                <button className={`${secondary} mt-4 w-full`} onClick={() => setTab('bookings')}>
-                  Mở quản lý Booking →
-                </button>
               </article>
 
               <article className={panel}>
                 <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <h2 className="font-bold text-white text-lg">Tác vụ cần chú ý</h2>
-                  <span className="text-xs text-slate-400">Cần nhân viên xử lý</span>
+                  <h2 className="font-bold text-white text-lg">Hội viên mới nhất</h2>
+                  <span className="text-xs text-slate-400">5 tài khoản gần nhất</span>
                 </div>
-                <div className="mt-4 space-y-3 text-sm">
-                  <button
-                    className="flex w-full items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/10 p-3.5 text-left text-amber-300 transition hover:bg-amber-500/20"
-                    onClick={() => setTab('pts')}
-                  >
-                    <span>Hồ sơ HLV (PT) chờ duyệt</span>
-                    <strong className="text-base">{pendingPT} →</strong>
-                  </button>
-                  <button
-                    className="flex w-full items-center justify-between rounded-xl border border-sky-500/20 bg-sky-500/10 p-3.5 text-left text-sky-300 transition hover:bg-sky-500/20"
-                    onClick={() => setTab('bookings')}
-                  >
-                    <span>Yêu cầu Booking chờ xử lý</span>
-                    <strong className="text-base">{pendingBookings} →</strong>
-                  </button>
-                  <button
-                    className="flex w-full items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3.5 text-left text-emerald-300 transition hover:bg-emerald-500/20"
-                    onClick={() => setTab('members')}
-                  >
-                    <span>Tổng danh sách hội viên</span>
-                    <strong className="text-base">{members.length} →</strong>
-                  </button>
+                <div className="mt-4 space-y-3">
+                  {isLoadingApi ? (
+                    <p className="py-6 text-center text-xs text-slate-400">Đang tải danh sách hội viên…</p>
+                  ) : dbMembers.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-slate-400">Chưa có hội viên nào trên máy chủ.</p>
+                  ) : (
+                    [...dbMembers].slice(0, 5).map((m) => (
+                      <div
+                        className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/60 pb-3"
+                        key={m.id}
+                      >
+                        <div>
+                          <p className="text-sm font-semibold text-white">{m.name || m.fullName}</p>
+                          <p className="text-xs text-slate-400">{m.email} · {m.phone || 'Chưa có SĐT'}</p>
+                        </div>
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            m.status === 'ACTIVE'
+                              ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                              : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
+                          }`}
+                        >
+                          {statusLabel(m.status)}
+                        </span>
+                      </div>
+                    ))
+                  )}
                 </div>
               </article>
             </section>
@@ -538,7 +501,7 @@ export default function StaffDashboard() {
                   {TABS.find(([key]) => key === tab)?.[1]}
                 </h2>
                 <p className="mt-1 text-xs text-slate-400">
-                  Dữ liệu được chia sẻ đồng bộ qua AppDataContext và lưu trong localStorage.
+                  Dữ liệu được nạp và kiểm tra quyền trực tiếp từ API backend.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -551,11 +514,6 @@ export default function StaffDashboard() {
                 {tab === 'members' && (
                   <button className={primary} onClick={() => setMemberModal(true)}>
                     + Thêm hội viên
-                  </button>
-                )}
-                {tab === 'customers' && canExportReports && (
-                  <button className={secondary} onClick={exportCustomers}>
-                    ↓ Xuất chi tiêu
                   </button>
                 )}
                 {tab === 'plans' && (
@@ -603,12 +561,12 @@ export default function StaffDashboard() {
                     {filteredMembers.map((m) => (
                       <tr className="border-b border-slate-800/60 hover:bg-slate-800/30 transition" key={m.id}>
                         <td className="p-3">
-                          <strong className="text-white">{m.name}</strong>
-                          <p className="text-xs font-mono text-slate-400">{m.id}</p>
+                          <strong className="text-white">{m.name || m.fullName}</strong>
+                          <p className="text-xs font-mono text-slate-400">#{m.id}</p>
                         </td>
                         <td className="text-slate-300">{m.email}</td>
                         <td className="text-slate-300">{m.phone || '—'}</td>
-                        <td className="text-slate-400">{m.joinedAt ? fmtDate(m.joinedAt) : '—'}</td>
+                        <td className="text-slate-400">{m.createdAt ? fmtDate(m.createdAt) : (m.joinedAt ? fmtDate(m.joinedAt) : '—')}</td>
                         <td>
                           <span
                             className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
@@ -624,22 +582,7 @@ export default function StaffDashboard() {
                           <div className="flex gap-2">
                             <button
                               className={secondary}
-                              onClick={() => {
-                                const name = window.prompt('Họ tên hội viên:', m.name)
-                                if (name === null) return
-                                const email = window.prompt('Email:', m.email)
-                                if (email === null) return
-                                const phone = window.prompt('Số điện thoại:', m.phone || '')
-                                if (phone === null) return
-                                run(
-                                  updateMember(m.id, {
-                                    name: name.trim(),
-                                    email: email.trim(),
-                                    phone: phone.trim(),
-                                  }),
-                                  'Đã cập nhật hội viên.',
-                                )
-                              }}
+                              onClick={() => handleEditMember(m)}
                             >
                               Sửa
                             </button>
@@ -655,172 +598,16 @@ export default function StaffDashboard() {
                     ))}
                   </tbody>
                 </table>
-                {!filteredMembers.length && (
-                  <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy hội viên nào.</p>
-                )}
-              </div>
-            )}
-
-            {/* TAB KHÁCH HÀNG & CHI TIÊU */}
-            {tab === 'customers' && (
-              <div className="space-y-5">
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <article className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4">
-                    <p className="text-xs font-semibold text-emerald-400">TỔNG CHI TIÊU ĐÃ THU</p>
-                    <strong className="mt-2 block text-2xl font-black text-emerald-300">
-                      {money(
-                        purchases
-                          .filter((p) => p.status === 'PAID')
-                          .reduce((sum, p) => sum + Number(p.amount || 0), 0),
-                      )}
-                    </strong>
-                  </article>
-                  <article className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                    <p className="text-xs font-semibold text-slate-400">KHÁCH HÀNG CÓ GIAO DỊCH</p>
-                    <strong className="mt-2 block text-2xl font-black text-white">
-                      {spendByMember.filter((m) => m.total > 0).length}
-                    </strong>
-                  </article>
-                  <article className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4">
-                    <p className="text-xs font-semibold text-amber-400">KHÁCH HÀNG GOLD / PLATINUM</p>
-                    <strong className="mt-2 block text-2xl font-black text-amber-300">
-                      {spendByMember.filter((m) => ['Gold', 'Platinum'].includes(m.tier)).length}
-                    </strong>
-                  </article>
-                </div>
-
-                <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-                  <label className="grid gap-1 text-xs font-semibold text-slate-400">
-                    Lọc theo mức chi tiêu
-                    <select
-                      className={input}
-                      value={spendFilter}
-                      onChange={(e) => setSpendFilter(e.target.value)}
-                    >
-                      <option value="ALL">Tất cả khách hàng</option>
-                      <option value="UNDER_5M">Dưới 5 triệu</option>
-                      <option value="Silver">Silver</option>
-                      <option value="Gold">Gold</option>
-                      <option value="Platinum">Platinum</option>
-                    </select>
-                  </label>
-                  <div className="text-xs text-slate-400">
-                    Chỉ tính giao dịch đã thanh toán; giao dịch chờ hoặc đã hoàn tiền không được cộng vào tổng chi tiêu.
+                {isLoadingApi ? (
+                  <p className="py-12 text-center text-sm text-slate-400">Đang tải dữ liệu hội viên từ máy chủ…</p>
+                ) : dbMembers.length === 0 ? (
+                  <div className="py-12 text-center">
+                    <p className="text-base font-semibold text-slate-300">Chưa có dữ liệu hội viên trên máy chủ</p>
+                    <p className="mt-1 text-xs text-slate-500">Hãy nhấn "+ Thêm hội viên" để tạo tài khoản mới.</p>
                   </div>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1050px] text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-800 text-xs font-semibold uppercase text-slate-400">
-                        <th className="p-3">Khách hàng</th>
-                        <th>Liên hệ</th>
-                        <th>Tổng chi tiêu</th>
-                        <th>Hạng</th>
-                        <th>Membership hiện tại</th>
-                        <th>Hết hạn</th>
-                        <th>Còn lại</th>
-                        <th>Giao dịch</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[...spendByMember]
-                        .sort((a, b) => b.total - a.total)
-                        .map((m) => (
-                          <tr key={m.id} className="border-b border-slate-800/60 align-top hover:bg-slate-800/30 transition">
-                            <td className="p-3">
-                              <strong className="text-white">{m.name}</strong>
-                              <p className="text-xs font-mono text-slate-400">{m.id}</p>
-                            </td>
-                            <td>
-                              <span className="text-slate-300">{m.email}</span>
-                              <p className="text-xs text-slate-400">{m.phone || '—'}</p>
-                            </td>
-                            <td className="font-bold text-emerald-400">{money(m.total)}</td>
-                            <td>
-                              <span
-                                className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-                                  m.tier === 'Platinum'
-                                    ? 'border border-purple-500/30 bg-purple-500/10 text-purple-400'
-                                    : m.tier === 'Gold'
-                                      ? 'border border-amber-500/30 bg-amber-500/10 text-amber-400'
-                                      : m.tier === 'Silver'
-                                        ? 'border border-slate-600 bg-slate-800 text-slate-300'
-                                        : 'border border-orange-500/30 bg-orange-500/10 text-orange-400'
-                                }`}
-                              >
-                                {m.tier}
-                              </span>
-                            </td>
-                            <td>
-                              <span className="text-white font-medium">{m.membershipInfo?.planName || 'Chưa có gói'}</span>
-                              <p className="text-xs text-slate-400">
-                                {m.membershipInfo?.status === 'ACTIVE'
-                                  ? 'Đang hoạt động'
-                                  : m.membershipInfo?.status || 'Chưa ghi nhận'}
-                              </p>
-                            </td>
-                            <td className="text-slate-400">{m.membershipInfo?.endDate ? fmtDate(m.membershipInfo.endDate) : '—'}</td>
-                            <td className="text-slate-300 font-semibold">{m.membershipInfo?.endDate ? `${m.daysLeft} ngày` : '—'}</td>
-                            <td>
-                              <details className="max-w-64">
-                                <summary className="cursor-pointer font-semibold text-emerald-400 hover:text-emerald-300">
-                                  Xem {m.history.length} giao dịch
-                                </summary>
-                                <div className="mt-2 space-y-2 rounded-lg border border-slate-800 bg-slate-950 p-2.5">
-                                  {m.history.map((p) => (
-                                    <div key={p.id} className="border-b border-slate-800/80 pb-2 text-xs">
-                                      <strong className="text-white">{p.itemName}</strong>
-                                      <p className="text-slate-300">
-                                        {fmtDate(p.paidAt)} · <span className="text-emerald-400">{money(p.amount)}</span>
-                                      </p>
-                                      <p className="text-slate-500">
-                                        {statusLabel(p.status)} · {p.method}
-                                      </p>
-                                    </div>
-                                  ))}
-                                  {!m.history.length && <p className="text-xs text-slate-500">Chưa có giao dịch.</p>}
-                                </div>
-                              </details>
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                  {!spendByMember.length && (
-                    <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy khách hàng phù hợp.</p>
-                  )}
-                </div>
-
-                <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                  <h3 className="font-bold text-white">Thiết lập ngưỡng khách hàng thân thiết</h3>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Ngưỡng áp dụng cho tổng chi tiêu đã thanh toán tích lũy.
-                  </p>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                    {['silver', 'gold', 'platinum'].map((key) => (
-                      <label key={key} className="grid gap-1 text-xs font-semibold capitalize text-slate-300">
-                        {key} (VNĐ)
-                        <input
-                          className={input}
-                          type="number"
-                          min="0"
-                          value={tierForm[key] ?? loyaltyThresholds[key]}
-                          onChange={(e) => setTierForm({ ...tierForm, [key]: e.target.value })}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                  <button
-                    className={`${primary} mt-3`}
-                    onClick={() => {
-                      const result = updateLoyaltyThresholds(tierForm)
-                      run(result, 'Đã cập nhật ngưỡng xếp hạng.')
-                    }}
-                  >
-                    Lưu ngưỡng xếp hạng
-                  </button>
-                </div>
+                ) : filteredMembers.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy hội viên nào phù hợp với từ khóa.</p>
+                ) : null}
               </div>
             )}
 
@@ -828,30 +615,28 @@ export default function StaffDashboard() {
             {tab === 'pts' && (
               <div className="grid gap-4 md:grid-cols-2">
                 {filteredPTs.map((pt) => {
-                  const status = getPTStatus(pt.id)
-                  const profile = getPTProfile(pt.id)
-                  const info = { ...pt, ...profile }
+                  const status = pt.status || 'PENDING'
+                  const ptName = pt.fullName || pt.name || 'HLV'
                   return (
                     <article className="rounded-xl border border-slate-800 bg-slate-950/60 p-5" key={pt.id}>
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <h3 className="text-lg font-bold text-white">{info.name}</h3>
+                          <h3 className="text-lg font-bold text-white">{ptName}</h3>
                           <p className="text-xs text-emerald-400 font-medium">
-                            {info.experience} năm kinh nghiệm · {(info.specialties || []).join(', ')}
+                            {pt.experienceYears || pt.experience || 0} năm kinh nghiệm · {(pt.specialties || []).join(', ') || 'Chưa cập nhật'}
                           </p>
-                          <p className="mt-2 text-sm text-slate-300 leading-relaxed">{info.bio}</p>
+                          <p className="mt-2 text-sm text-slate-300 leading-relaxed">{pt.bio || 'Chưa có thông tin mô tả.'}</p>
                           <p className="mt-2 text-xs text-slate-400">
-                            Ghi chú nội bộ: <span className="text-slate-300">{profile.staffNote || 'Chưa có'}</span>
+                            Email: <span className="text-slate-300">{pt.email}</span> · SĐT: <span className="text-slate-300">{pt.phone || '—'}</span>
                           </p>
                           <p className="mt-2 text-xs text-slate-400">
-                            Booking: <strong className="text-white">{bookings.filter((b) => b.ptId === pt.id).length}</strong> · 
-                            Buổi hoàn thành: <strong className="text-white">{bookings.filter((b) => b.ptId === pt.id && b.status === 'COMPLETED').length}</strong> · 
-                            Hội viên đã đặt: <strong className="text-white">{new Set(bookings.filter((b) => b.ptId === pt.id).map((b) => b.memberId)).size}</strong>
+                            Lịch đặt: <strong className="text-white">{dbBookings.filter((b) => b.ptId === pt.id).length}</strong> · 
+                            Hoàn thành: <strong className="text-white">{dbBookings.filter((b) => b.ptId === pt.id && b.status === 'COMPLETED').length}</strong>
                           </p>
                         </div>
                         <span
                           className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            status === 'APPROVED'
+                            status === 'APPROVED' || status === 'ACTIVE'
                               ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                               : status === 'PENDING'
                                 ? 'border border-amber-500/30 bg-amber-500/10 text-amber-400'
@@ -886,83 +671,88 @@ export default function StaffDashboard() {
                             Kích hoạt
                           </button>
                         )}
-                        <button
-                          className={secondary}
-                          onClick={() => {
-                            const specialties = window.prompt(
-                              'Chuyên môn (ngăn cách bằng dấu phẩy):',
-                              (info.specialties || []).join(', '),
-                            )
-                            if (specialties === null) return
-                            const bio = window.prompt('Mô tả hồ sơ PT:', info.bio || '')
-                            if (bio === null) return
-                            const staffNote = window.prompt('Ghi chú nội bộ:', profile.staffNote || '')
-                            if (staffNote === null) return
-                            run(
-                              updatePT(pt.id, {
-                                specialties: specialties
-                                  .split(',')
-                                  .map((x) => x.trim())
-                                  .filter(Boolean),
-                                bio,
-                                staffNote,
-                              }),
-                              'Đã cập nhật hồ sơ PT.',
-                            )
-                          }}
-                        >
-                          Sửa hồ sơ PT
-                        </button>
                       </div>
                     </article>
                   )
                 })}
+                {isLoadingApi ? (
+                  <p className="col-span-2 py-12 text-center text-sm text-slate-400">Đang tải danh sách huấn luyện viên…</p>
+                ) : dbPTs.length === 0 ? (
+                  <div className="col-span-2 py-12 text-center">
+                    <p className="text-base font-semibold text-slate-300">Chưa có dữ liệu huấn luyện viên trên máy chủ</p>
+                  </div>
+                ) : filteredPTs.length === 0 ? (
+                  <p className="col-span-2 py-12 text-center text-sm text-slate-400">Không tìm thấy huấn luyện viên phù hợp.</p>
+                ) : null}
               </div>
             )}
 
             {/* TAB MEMBERSHIP */}
             {tab === 'plans' && (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {filteredPlans.map((p) => (
-                  <article className="rounded-xl border border-slate-800 bg-slate-950/60 p-5 flex flex-col justify-between" key={p.id}>
-                    <div>
-                      <div className="flex justify-between items-start gap-2">
-                        <h3 className="font-bold text-white text-lg">{p.name}</h3>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                            p.status === 'ACTIVE'
-                              ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                              : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
-                          }`}
-                        >
-                          {statusLabel(p.status)}
-                        </span>
+                {filteredPlans.map((p) => {
+                  const isActive = p.status === 'ACTIVE' || p.isActive === true
+                  return (
+                    <article className="rounded-xl border border-slate-800 bg-slate-950/60 p-5 flex flex-col justify-between" key={p.id}>
+                      <div>
+                        <div className="flex justify-between items-start gap-2">
+                          <h3 className="font-bold text-white text-lg">{p.name}</h3>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                              isActive
+                                ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                                : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
+                            }`}
+                          >
+                            {statusLabel(isActive ? 'ACTIVE' : 'INACTIVE')}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-2xl font-black text-emerald-400">{money(p.price)}</p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          ⏱ {p.durationDays} ngày · 🏋️ {p.ptSessions || 0} buổi PT
+                        </p>
+                        <p className="my-3 text-sm text-slate-300 leading-relaxed">
+                          {p.description || (Array.isArray(p.benefits) ? p.benefits.join(', ') : '') || 'Gói tập tiêu chuẩn FitHub.'}
+                        </p>
                       </div>
-                      <p className="mt-2 text-2xl font-black text-emerald-400">{money(p.price)}</p>
-                      <p className="text-xs text-slate-400 mt-1">
-                        ⏱ {p.durationDays} ngày · 🏋️ {p.ptSessions} buổi PT
-                      </p>
-                      <p className="my-3 text-sm text-slate-300 leading-relaxed">{p.description}</p>
-                    </div>
-                    <div className="flex gap-2 pt-3 border-t border-slate-800">
-                      <button
-                        className={secondary}
-                        onClick={() => {
-                          setPlanForm(p)
-                          setPlanModal(true)
-                        }}
-                      >
-                        Chỉnh sửa
-                      </button>
-                      <button
-                        className={secondary}
-                        onClick={() => handleTogglePlanStatus(p)}
-                      >
-                        {p.status === 'ACTIVE' ? 'Ngừng áp dụng' : 'Kích hoạt'}
-                      </button>
-                    </div>
-                  </article>
-                ))}
+                      <div className="flex gap-2 pt-3 border-t border-slate-800">
+                        <button
+                          className={secondary}
+                          onClick={() => {
+                            setPlanForm({
+                              id: p.id,
+                              name: p.name,
+                              price: p.price,
+                              durationDays: p.durationDays,
+                              ptSessions: p.ptSessions || 0,
+                              description: p.description || (Array.isArray(p.benefits) ? p.benefits.join(', ') : ''),
+                              status: isActive ? 'ACTIVE' : 'INACTIVE',
+                            })
+                            setPlanModal(true)
+                          }}
+                        >
+                          Chỉnh sửa
+                        </button>
+                        <button
+                          className={secondary}
+                          onClick={() => handleTogglePlanStatus(p)}
+                        >
+                          {isActive ? 'Ngừng áp dụng' : 'Kích hoạt'}
+                        </button>
+                      </div>
+                    </article>
+                  )
+                })}
+                {isLoadingApi ? (
+                  <p className="col-span-full py-12 text-center text-sm text-slate-400">Đang tải gói Membership…</p>
+                ) : dbPlans.length === 0 ? (
+                  <div className="col-span-full py-12 text-center">
+                    <p className="text-base font-semibold text-slate-300">Chưa có gói Membership nào trên máy chủ</p>
+                    <p className="mt-1 text-xs text-slate-500">Hãy nhấn "+ Thêm gói" để tạo gói tập mới.</p>
+                  </div>
+                ) : filteredPlans.length === 0 ? (
+                  <p className="col-span-full py-12 text-center text-sm text-slate-400">Không tìm thấy gói Membership phù hợp.</p>
+                ) : null}
               </div>
             )}
 
@@ -999,7 +789,7 @@ export default function StaffDashboard() {
                     <tbody>
                       {filteredBookings.map((b) => (
                         <tr className="border-b border-slate-800/60 hover:bg-slate-800/30 transition" key={b.id}>
-                          <td className="p-3 font-mono text-xs text-slate-400">{b.id}</td>
+                          <td className="p-3 font-mono text-xs text-slate-400">#{b.id}</td>
                           <td className="font-semibold text-white">{b.memberName}</td>
                           <td className="text-slate-300">{b.ptName}</td>
                           <td>
@@ -1040,9 +830,15 @@ export default function StaffDashboard() {
                       ))}
                     </tbody>
                   </table>
-                  {!filteredBookings.length && (
-                    <p className="py-12 text-center text-sm text-slate-400">Không có booking phù hợp.</p>
-                  )}
+                  {isLoadingApi ? (
+                    <p className="py-12 text-center text-sm text-slate-400">Đang tải lịch đặt phòng / PT từ máy chủ…</p>
+                  ) : dbBookings.length === 0 ? (
+                    <div className="py-12 text-center">
+                      <p className="text-base font-semibold text-slate-300">Chưa có dữ liệu lịch đặt phòng / PT trên máy chủ</p>
+                    </div>
+                  ) : filteredBookings.length === 0 ? (
+                    <p className="py-12 text-center text-sm text-slate-400">Không có booking nào phù hợp với bộ lọc.</p>
+                  ) : null}
                 </div>
               </>
             )}
@@ -1057,6 +853,7 @@ export default function StaffDashboard() {
               <input
                 className={input}
                 placeholder="Họ và tên *"
+                required
                 value={memberForm.name}
                 onChange={(e) => setMemberForm({ ...memberForm, name: e.target.value })}
               />
@@ -1064,6 +861,7 @@ export default function StaffDashboard() {
                 className={input}
                 type="email"
                 placeholder="Email *"
+                required
                 value={memberForm.email}
                 onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })}
               />
@@ -1146,13 +944,20 @@ export default function StaffDashboard() {
           </div>
         )}
 
-        {/* THÔNG BÁO TOAST */}
+        {/* THÔNG BÁO TOAST - PHÂN BIỆT RÕ LỖI VÀ THÀNH CÔNG */}
         {notice && (
           <div
             role="status"
-            className="fixed right-5 top-5 z-[60] rounded-xl border border-emerald-500/40 bg-slate-900 px-4 py-3 text-sm font-semibold text-emerald-400 shadow-2xl backdrop-blur-md"
+            className={`fixed right-5 top-5 z-[60] max-w-md rounded-xl border px-4 py-3 text-sm font-semibold shadow-2xl backdrop-blur-md transition-all ${
+              notice.isError
+                ? 'border-rose-500/60 bg-rose-950/90 text-rose-200 shadow-rose-950/50'
+                : 'border-emerald-500/40 bg-slate-900/95 text-emerald-400 shadow-emerald-950/50'
+            }`}
           >
-            {notice}
+            <div className="flex items-center gap-2">
+              <span>{notice.isError ? '⚠️' : '✓'}</span>
+              <span>{notice.text}</span>
+            </div>
           </div>
         )}
       </div>

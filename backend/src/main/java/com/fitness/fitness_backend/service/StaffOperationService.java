@@ -115,4 +115,22 @@ public class StaffOperationService {
 		member.setStatus(status);
 		userRepository.save(member);
 	}
+
+	@Transactional
+	public StaffMemberResponse updateMember(Long memberId, String fullName, String phone) {
+		User member = userRepository.findById(memberId)
+				.orElseThrow(() -> ApiException.notFound("Không tìm thấy hội viên id: " + memberId));
+		if (phone != null && !phone.isBlank()) {
+			member.setPhone(phone.trim());
+			userRepository.save(member);
+		}
+		if (fullName != null && !fullName.isBlank()) {
+			String updateProfileSql = "UPDATE member_profile SET full_name = :fullName WHERE account_id = :accountId";
+			jdbc.update(updateProfileSql, new MapSqlParameterSource()
+					.addValue("accountId", memberId)
+					.addValue("fullName", fullName.trim()));
+		}
+		return new StaffMemberResponse(member.getId(), fullName != null ? fullName.trim() : "", member.getEmail(), member.getPhone(), member.getStatus(), "");
+	}
+
 }

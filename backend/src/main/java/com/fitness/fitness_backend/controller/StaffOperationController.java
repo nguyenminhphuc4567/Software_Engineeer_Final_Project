@@ -62,4 +62,13 @@ public class StaffOperationController {
 		staffService.updateMemberStatus(id, status);
 		return ResponseEntity.ok(Map.of("message", "Cập nhật trạng thái hội viên thành công", "status", status));
 	}
+
+	@PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_MEMBERS')")
+	@PutMapping("/members/{id}")
+	public ResponseEntity<StaffMemberResponse> updateMember(@PathVariable Long id, @RequestBody Map<String, String> body) {
+		String fullName = body.get("name");
+		String phone = body.get("phone");
+		return ResponseEntity.ok(staffService.updateMember(id, fullName, phone));
+	}
+
 }

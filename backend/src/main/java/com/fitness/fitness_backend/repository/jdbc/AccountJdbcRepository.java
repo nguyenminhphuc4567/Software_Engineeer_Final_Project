@@ -81,12 +81,13 @@ public class AccountJdbcRepository {
 	public Optional<UserDto> findProfile(long accountId) {
 		return jdbc.query("""
 				SELECT a.id, a.email, a.phone, a.role, a.status,
-				       COALESCE(m.full_name, p.full_name) AS full_name,
+				       COALESCE(m.full_name, p.full_name, s.full_name) AS full_name,
 				       COALESCE(m.avatar, p.avatar)       AS avatar,
 				       m.dob, m.height_cm, m.weight_kg
 				  FROM account a
 				  LEFT JOIN member_profile m ON m.account_id = a.id
 				  LEFT JOIN pt_profile p     ON p.account_id = a.id
+			LEFT JOIN staff_profile s  ON s.account_id = a.id
 				 WHERE a.id = :id
 				""", new MapSqlParameterSource("id", accountId), (rs, i) -> {
 			java.sql.Date dob = rs.getDate("dob");
