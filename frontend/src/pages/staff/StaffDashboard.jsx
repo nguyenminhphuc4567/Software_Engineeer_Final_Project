@@ -417,9 +417,7 @@ export default function StaffDashboard() {
         <div>
           <p className="text-xs font-bold tracking-[.2em] text-emerald-400">FITHUB CENTER · STAFF SPACE</p>
           <h1 className="mt-1 text-3xl font-black tracking-tight text-white">Quản lý vận hành</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Dữ liệu được nạp và lưu trữ trực tiếp trên máy chủ backend FitHub.
-          </p>
+          
         </div>
 
         {/* Thanh điều hướng Tabs */}
@@ -560,12 +558,9 @@ export default function StaffDashboard() {
           <section className={panel}>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
               <div>
-                <h2 className="text-xl font-bold text-white">
+                <h1 className="text-xl font-bold text-white">
                   {TABS.find(([key]) => key === tab)?.[1]}
-                </h2>
-                <p className="mt-1 text-xs text-slate-400">
-                  Dữ liệu được nạp và kiểm tra quyền trực tiếp từ API backend.
-                </p>
+                </h1>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <input

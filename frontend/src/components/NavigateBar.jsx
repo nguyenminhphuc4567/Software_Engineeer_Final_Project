@@ -3,6 +3,7 @@ import { mockPTs } from '../data/mockPTs'
 import { useAppData, CURRENT_PT_ID, CURRENT_MEMBER } from '../context/AppDataContext'
 import { useAuth } from '../context/AuthContext'
 import ProfileAvatar from './ProfileAvatar'
+import ClayNavIcon from './ClayNavIcon'
 
 function NavigateBar() {
   const location = useLocation()
@@ -19,19 +20,19 @@ function NavigateBar() {
   const links =
     role === 'PT'
       ? [
-          { to: '/pt/dashboard', label: 'Tổng quan' },
-          { to: '/pt/bookings', label: `Yêu cầu booking${pendingCount ? ` (${pendingCount})` : ''}` },
-          { to: '/pt/schedule', label: 'Lịch làm việc' },
-          { to: '/pt/feedback', label: 'Phản ánh dịch vụ' },
+          { to: '/pt/dashboard', label: 'Tổng quan', icon: 'home' },
+          { to: '/pt/bookings', label: `Yêu cầu booking${pendingCount ? ` (${pendingCount})` : ''}`, icon: 'calendar' },
+          { to: '/pt/schedule', label: 'Lịch làm việc', icon: 'clock' },
+          { to: '/pt/feedback', label: 'Phản ánh dịch vụ', icon: 'message' },
         ]
       : [
-          { to: '/member-dashboard', label: 'Tổng quan' },
-          { to: '/pts', label: 'Khám phá HLV' },
-          { to: '/booking', label: 'Đặt lịch tập' },
-          { to: '/my-bookings', label: 'Lịch của tôi' },
-          { to: '/plans', label: 'Gói hội viên' },
-          { to: '/purchase-history', label: 'Lịch sử mua hàng' },
-          { to: '/member-feedback', label: 'Phản ánh dịch vụ' },
+          { to: '/member-dashboard', label: 'Tổng quan', icon: 'home' },
+          { to: '/pts', label: 'Khám phá HLV', icon: 'search' },
+          { to: '/booking', label: 'Đặt lịch tập', icon: 'clock' },
+          { to: '/my-bookings', label: 'Lịch của tôi', icon: 'calendar' },
+          { to: '/plans', label: 'Gói hội viên', icon: 'bag' },
+          { to: '/purchase-history', label: 'Lịch sử mua hàng', icon: 'history' },
+          { to: '/member-feedback', label: 'Phản ánh dịch vụ', icon: 'message' },
         ]
   const home = role === 'PT' ? '/pt/dashboard' : '/member-dashboard'
 
@@ -47,28 +48,56 @@ function NavigateBar() {
 
   return (
     <nav className="navbar">
-      <div className="nav-top"><Link to={home} className="nav-brand"><span className="nav-brand-mark">F</span><span>fithub<span className="nav-brand-period">.</span></span></Link><span className="nav-workspace">FITNESS CLUB</span></div>
+      <div className="nav-top">
+        <Link to={home} className="nav-brand">
+          <span className="nav-brand-mark">F</span>
+          <span>
+            fithub<span className="nav-brand-period">.</span>
+          </span>
+        </Link>
+        <span className="nav-workspace">FITNESS CLUB</span>
+      </div>
       <div className="nav-section-label">WORKSPACE</div>
       <div className="nav-links">
-        {links.map((l) => (
-          <Link key={l.to} to={l.to} className={(l.to === '/member-dashboard' || l.to === '/pt/dashboard' ? location.pathname === l.to : location.pathname.startsWith(l.to)) ? 'active' : ''}>
-            <span className="nav-link-icon" aria-hidden="true">{l.to.includes('dashboard') ? '⌂' : l.to.includes('schedule') || l.to.includes('bookings') ? '▦' : l.to.includes('plans') ? '◇' : '✦'}</span>
-            {l.label}
-          </Link>
-        ))}
+        {links.map((l) => {
+          const isActive =
+            l.to === '/member-dashboard' || l.to === '/pt/dashboard'
+              ? location.pathname === l.to
+              : location.pathname.startsWith(l.to)
+          return (
+            <Link key={l.to} to={l.to} className={isActive ? 'active' : ''}>
+              <span className="nav-link-icon" aria-hidden="true">
+                <ClayNavIcon name={l.icon} active={isActive} size={22} />
+              </span>
+              {l.label}
+            </Link>
+          )
+        })}
       </div>
 
       <div className="nav-user">
-        <div className="nav-account"><ProfileAvatar role={role} name={profileName} fallbackSrc={fallbackAvatar} size={38} /><div><strong>{profileName}</strong><span>{role === 'PT' ? 'Huấn luyện viên' : 'Hội viên'}</span></div></div>
+        <div className="nav-account">
+          <ProfileAvatar role={role} name={profileName} fallbackSrc={fallbackAvatar} size={38} />
+          <div>
+            <strong>{profileName}</strong>
+            <span>{role === 'PT' ? 'Huấn luyện viên' : 'Hội viên'}</span>
+          </div>
+        </div>
         {role === 'PT' ? (
-          <span className="nav-session-badge">HLV <strong>{ptName}</strong></span>
+          <span className="nav-session-badge">
+            HLV <strong>{ptName}</strong>
+          </span>
         ) : (
           <span className="nav-session-badge">
             PT: <strong>{membership.remainingSessions}</strong> buổi còn lại
           </span>
         )}
-        <button onClick={handleReset} className="btn-logout nav-reset" title="Đưa dữ liệu demo về ban đầu">Reset dữ liệu demo</button>
-        <button onClick={handleLogout} className="btn-logout" title="Đăng xuất"><span aria-hidden="true">↪</span> Đăng xuất</button>
+        <button onClick={handleReset} className="btn-logout nav-reset" title="Đưa dữ liệu demo về ban đầu">
+          Reset dữ liệu demo
+        </button>
+        <button onClick={handleLogout} className="btn-logout" title="Đăng xuất">
+          <span aria-hidden="true">↪</span> Đăng xuất
+        </button>
       </div>
     </nav>
   )
