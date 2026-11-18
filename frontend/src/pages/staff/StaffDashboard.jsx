@@ -953,7 +953,7 @@ export default function StaffDashboard() {
                 }}
                 className={`${button} flex items-center gap-2 ${
                   feedbackRoleTab === "MEMBER"
-                    ? "bg-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/20"
+                    ? "bg-emerald-500 text-white font-bold shadow-md shadow-emerald-500/20"
                     : "text-slate-400 hover:text-white hover:bg-slate-800/60"
                 }`}
               >
@@ -970,7 +970,7 @@ export default function StaffDashboard() {
                 }}
                 className={`${button} flex items-center gap-2 ${
                   feedbackRoleTab === "PT"
-                    ? "bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20"
+                    ? "bg-amber-500 text-white font-bold shadow-md shadow-amber-500/20"
                     : "text-slate-400 hover:text-white hover:bg-slate-800/60"
                 }`}
               >
@@ -1078,8 +1078,8 @@ export default function StaffDashboard() {
                               <div
                                 className={`p-3 rounded-2xl text-sm leading-relaxed ${
                                   isStaff
-                                    ? "bg-emerald-500 text-slate-950 font-medium rounded-tr-sm"
-                                    : "bg-slate-800 text-slate-100 border border-slate-700/80 rounded-tl-sm"
+                                    ? "bg-emerald-500 text-white font-medium rounded-tr-sm shadow-sm"
+                                    : "bg-slate-800 text-slate-100 border border-slate-700/80 rounded-tl-sm shadow-sm"
                                 }`}
                               >
                                 {msg.content}

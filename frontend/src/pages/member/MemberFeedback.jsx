@@ -53,185 +53,239 @@ export default function MemberFeedback() {
   }
 
   return (
-    <div className="page-container" style={{ maxWidth: 900, margin: '0 auto', padding: '24px 16px' }}>
-      <div className="page-header" style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 800, color: '#f8fafc', margin: '0 0 6px 0' }}>
-          💬 Phản ánh & Góp ý dịch vụ phòng tập
-        </h1>
-        <p style={{ fontSize: 14, color: '#94a3b8', margin: 0 }}>
-          Gửi ý kiến trực tiếp đến bộ phận Quản lý & Nhân viên FitHub (vệ sinh, thiết bị, gói tập, thái độ phục vụ).
-        </p>
-      </div>
-
-      <div
-        style={{
-          background: 'rgba(15, 23, 42, 0.85)',
-          border: '1px solid #334155',
-          borderRadius: 16,
-          display: 'flex',
-          flexDirection: 'column',
-          height: '68vh',
-          minHeight: 500,
-          overflow: 'hidden',
-          boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.3)',
-        }}
-      >
-        {/* Chat header */}
-        <div
-          style={{
-            padding: '14px 20px',
-            borderBottom: '1px solid #334155',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: 'rgba(30, 41, 59, 0.6)',
-          }}
+    <main
+      className="fb-page member-feedback min-h-screen p-4 sm:p-6 lg:p-8"
+      style={{
+        background: 'var(--slate-950, #f4f2ee)',
+        color: 'var(--slate-50, #18181b)',
+      }}
+    >
+      <div className="fb-shell mx-auto w-full max-w-5xl space-y-6">
+        {/* Header chuẩn FitHub Concrete Theme */}
+        <header
+          className="fb-page-header flex flex-col gap-3 pb-5 sm:flex-row sm:items-start sm:justify-between"
+          style={{ borderBottom: '1px solid var(--slate-700, #d9d5cb)' }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div
+          <div>
+            <p
+              className="text-xs font-bold tracking-[.18em] uppercase"
+              style={{ color: 'var(--slate-500, #8a8478)' }}
+            >
+              MEMBER SPACE <span style={{ color: 'var(--slate-400, #6b665c)' }}>•</span> PHẢN ÁNH DỊCH VỤ
+            </p>
+            <h1
+              className="mt-1 text-2xl font-black tracking-tight sm:text-3xl"
+              style={{ color: 'var(--c-white, #18181b)' }}
+            >
+              Phản ánh & Góp ý dịch vụ phòng tập
+            </h1>
+            <p
+              className="mt-1 text-sm leading-relaxed"
+              style={{ color: 'var(--slate-400, #6b665c)' }}
+            >
+              Gửi ý kiến trực tiếp đến bộ phận Vận hành & Quản lý FitHub (thiết bị, vệ sinh, gói tập, thái độ phục vụ).
+            </p>
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-auto sm:pt-1">
+            <span
+              className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-bold"
               style={{
-                width: 36,
-                height: 36,
-                borderRadius: '50%',
-                background: '#10b981',
-                color: '#0f172a',
-                display: 'grid',
-                placeItems: 'center',
-                fontWeight: 800,
+                background: 'var(--slate-800, #ece9e2)',
+                border: '1px solid var(--slate-700, #d9d5cb)',
+                color: 'var(--c-white, #18181b)',
               }}
             >
-              ⚡
-            </div>
-            <div>
-              <strong style={{ color: '#fff', fontSize: 14, display: 'block' }}>Hộp thư phản ánh Hội viên</strong>
-              <span style={{ fontSize: 12, color: '#10b981' }}>● Bộ phận Staff trực tuyến</span>
-            </div>
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ background: 'var(--brand-500, #18181b)' }}
+              />
+              Kênh hỗ trợ trực tiếp
+            </span>
           </div>
-          <button
-            onClick={loadMessages}
-            style={{
-              background: 'transparent',
-              border: '1px solid #475569',
-              color: '#cbd5e1',
-              borderRadius: 8,
-              padding: '6px 12px',
-              fontSize: 12,
-              cursor: 'pointer',
-            }}
-          >
-            ↻ Làm mới
-          </button>
-        </div>
+        </header>
 
-        {/* Message stream */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {loading && (
-            <div style={{ textAlign: 'center', color: '#94a3b8', margin: 'auto', fontSize: 14 }}>
-              Đang tải tin nhắn phản ánh…
-            </div>
-          )}
-
-          {!loading && messages.length === 0 && (
-            <div style={{ textAlign: 'center', color: '#64748b', margin: 'auto', maxWidth: 400 }}>
-              <div style={{ fontSize: 36, marginBottom: 8 }}>📝</div>
-              <p style={{ color: '#cbd5e1', fontWeight: 600, margin: '0 0 4px 0' }}>Chưa có tin nhắn phản ánh nào</p>
-              <p style={{ fontSize: 13, margin: 0 }}>
-                Nếu bạn có bất kỳ phản ánh nào về cơ sở vật chất, vệ sinh hay dịch vụ, hãy nhập tin nhắn bên dưới để gửi đến Staff.
-              </p>
-            </div>
-          )}
-
-          {messages.map((m) => {
-            const isStaff = m.staffReply || m.isStaffReply
-            return (
-              <div
-                key={m.id}
-                style={{
-                  alignSelf: isStaff ? 'flex-start' : 'flex-end',
-                  maxWidth: '75%',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: isStaff ? 'flex-start' : 'flex-end',
-                }}
-              >
-                <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4 }}>
-                  {isStaff ? `🛡️ ${m.senderName || 'Nhân viên FitHub'}` : 'Bạn'} · {m.createdAt ? fmtDate(m.createdAt) : ''}
-                </div>
-                <div
-                  style={{
-                    padding: '10px 14px',
-                    borderRadius: 14,
-                    fontSize: 14,
-                    lineHeight: 1.5,
-                    whiteSpace: 'pre-wrap',
-                    wordBreak: 'break-word',
-                    background: isStaff ? '#1e293b' : '#10b981',
-                    color: isStaff ? '#f1f5f9' : '#042f2e',
-                    border: isStaff ? '1px solid #334155' : 'none',
-                    fontWeight: isStaff ? 400 : 500,
-                  }}
-                >
-                  {m.content}
-                </div>
-              </div>
-            )
-          })}
-          <div ref={endRef} />
-        </div>
-
-        {error && (
-          <div style={{ padding: '8px 16px', background: 'rgba(239, 68, 68, 0.15)', color: '#f87171', fontSize: 13, borderTop: '1px solid rgba(239, 68, 68, 0.3)' }}>
-            ⚠️ {error}
-          </div>
-        )}
-
-        {/* Message input */}
-        <form
-          onSubmit={handleSend}
+        <div
+          className="flex flex-col overflow-hidden rounded-2xl shadow-sm"
           style={{
-            padding: 14,
-            borderTop: '1px solid #334155',
-            display: 'flex',
-            gap: 10,
-            background: 'rgba(15, 23, 42, 0.95)',
+            background: 'var(--slate-900, #ffffff)',
+            border: '1px solid var(--slate-700, #d9d5cb)',
+            height: '70vh',
+            minHeight: 520,
+            boxShadow: '0 10px 30px -10px rgba(24, 24, 27, 0.08), 0 2px 8px rgba(24, 24, 27, 0.04)',
           }}
         >
-          <input
-            type="text"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="Nhập nội dung phản ánh về dịch vụ phòng tập..."
-            disabled={sending}
+          {/* Chat Header */}
+          <div
+            className="flex items-center justify-between px-5 py-4"
             style={{
-              flex: 1,
-              background: '#020617',
-              border: '1px solid #334155',
-              borderRadius: 10,
-              padding: '10px 14px',
-              color: '#fff',
-              fontSize: 14,
-              outline: 'none',
-            }}
-          />
-          <button
-            type="submit"
-            disabled={sending || !content.trim()}
-            style={{
-              background: '#10b981',
-              color: '#022c22',
-              fontWeight: 700,
-              border: 'none',
-              borderRadius: 10,
-              padding: '0 18px',
-              cursor: sending || !content.trim() ? 'not-allowed' : 'pointer',
-              opacity: sending || !content.trim() ? 0.6 : 1,
-              fontSize: 14,
+              background: 'var(--slate-800, #ece9e2)',
+              borderBottom: '1px solid var(--slate-700, #d9d5cb)',
             }}
           >
-            {sending ? 'Đang gửi…' : 'Gửi phản ánh'}
-          </button>
-        </form>
+            <div className="flex items-center gap-3">
+              <div>
+                <strong
+                  className="block text-sm font-bold sm:text-base"
+                  style={{ color: 'var(--c-white, #18181b)' }}
+                >
+                  Hộp thư phản ánh 
+                </strong>
+                <span
+                  className="flex items-center gap-1.5 text-xs font-semibold"
+                  style={{ color: 'var(--slate-400, #6b665c)' }}
+                >
+                  <span
+                    className="inline-block h-1.5 w-1.5 rounded-full"
+                    style={{ background: 'var(--brand-500, #18181b)' }}
+                  />
+                  Bộ phận Staff trực tuyến
+                </span>
+              </div>
+            </div>
+            <button
+              onClick={loadMessages}
+              className="rounded-xl px-3.5 py-2 text-xs font-bold transition active:scale-95"
+              style={{
+                background: 'var(--slate-900, #ffffff)',
+                border: '1px solid var(--slate-700, #d9d5cb)',
+                color: 'var(--c-white, #18181b)',
+              }}
+              title="Tải lại danh sách tin nhắn"
+            >
+              ↻ Làm mới
+            </button>
+          </div>
+
+          {/* Message Stream */}
+          <div
+            className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-6"
+            style={{ background: 'var(--slate-900, #ffffff)' }}
+          >
+            {loading && (
+              <div
+                className="m-auto text-center text-sm font-medium"
+                style={{ color: 'var(--slate-400, #6b665c)' }}
+              >
+                Đang tải tin nhắn phản ánh…
+              </div>
+            )}
+
+            {!loading && messages.length === 0 && (
+              <div className="m-auto max-w-md py-8 text-center">
+                <div className="mb-2 text-4xl">📝</div>
+                <p
+                  className="text-base font-bold"
+                  style={{ color: 'var(--c-white, #18181b)' }}
+                >
+                  Chưa có tin nhắn phản ánh nào
+                </p>
+                <p
+                  className="mt-1 text-xs leading-relaxed"
+                  style={{ color: 'var(--slate-400, #6b665c)' }}
+                >
+                  Nếu bạn có bất kỳ phản ánh nào về cơ sở vật chất, vệ sinh hay dịch vụ phòng tập,
+                  hãy nhập tin nhắn bên dưới để gửi trực tiếp đến nhân viên phụ trách.
+                </p>
+              </div>
+            )}
+
+            {messages.map((m) => {
+              const isStaff = m.staffReply || m.isStaffReply
+              return (
+                <div
+                  key={m.id}
+                  className={`flex flex-col ${
+                    isStaff ? 'self-start items-start' : 'self-end items-end'
+                  }`}
+                  style={{ maxWidth: '82%' }}
+                >
+                  <div
+                    className="mb-1 text-[11px] font-medium"
+                    style={{ color: 'var(--slate-400, #6b665c)' }}
+                  >
+                    {isStaff ? ` ${m.senderName || 'Nhân viên FitHub'}` : 'Bạn (Hội viên)'} ·{' '}
+                    {m.createdAt ? fmtDate(m.createdAt) : ''}
+                  </div>
+                  <div
+                    className="rounded-2xl p-3.5 text-sm leading-relaxed whitespace-pre-wrap break-words"
+                    style={
+                      isStaff
+                        ? {
+                            background: 'var(--slate-800, #ece9e2)',
+                            color: 'var(--c-white, #18181b)',
+                            border: '1px solid var(--slate-700, #d9d5cb)',
+                            borderTopLeftRadius: 4,
+                            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
+                          }
+                        : {
+                            background: 'var(--brand-500, #18181b)',
+                            color: 'var(--brand-ink, #ffffff)',
+                            borderTopRightRadius: 4,
+                            boxShadow: '0 2px 8px rgba(24, 24, 27, 0.15)',
+                            fontWeight: 500,
+                          }
+                    }
+                  >
+                    {m.content}
+                  </div>
+                </div>
+              )
+            })}
+            <div ref={endRef} />
+          </div>
+
+          {error && (
+            <div
+              className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold"
+              style={{
+                background: '#fef2f2',
+                color: '#b91c1c',
+                borderTop: '1px solid #fecaca',
+              }}
+            >
+              ⚠️ {error}
+            </div>
+          )}
+
+          {/* Message Input Form */}
+          <form
+            onSubmit={handleSend}
+            className="flex gap-2 p-3.5 sm:p-4"
+            style={{
+              background: 'var(--slate-800, #ece9e2)',
+              borderTop: '1px solid var(--slate-700, #d9d5cb)',
+            }}
+          >
+            <input
+              type="text"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="Nhập nội dung phản ánh về dịch vụ phòng tập..."
+              disabled={sending}
+              className="flex-1 rounded-xl px-4 py-3 text-sm outline-none transition"
+              style={{
+                background: 'var(--slate-900, #ffffff)',
+                border: '1px solid var(--slate-700, #d9d5cb)',
+                color: 'var(--c-white, #18181b)',
+              }}
+            />
+            <button
+              type="submit"
+              disabled={sending || !content.trim()}
+              className="rounded-xl px-5 py-3 text-sm font-bold transition active:scale-95"
+              style={{
+                background: 'var(--brand-500, #18181b)',
+                color: 'var(--brand-ink, #ffffff)',
+                cursor: sending || !content.trim() ? 'not-allowed' : 'pointer',
+                opacity: sending || !content.trim() ? 0.5 : 1,
+                boxShadow: '0 2px 8px rgba(24, 24, 27, 0.18)',
+              }}
+            >
+              {sending ? 'Đang gửi…' : 'Gửi phản ánh'}
+            </button>
+          </form>
+        </div>
       </div>
-    </div>
+    </main>
   )
 }
