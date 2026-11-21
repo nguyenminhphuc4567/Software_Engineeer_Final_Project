@@ -1,10 +1,8 @@
 package com.fitness.fitness_backend.entity;
 
 import java.math.BigDecimal;
-import java.time.OffsetDateTime;
 import java.util.List;
 
-import org.hibernate.annotations.CreationTimestamp;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -55,7 +53,4 @@ public class MembershipPlanEntity {
 	@Builder.Default
 	private Boolean isActive = true;
 
-	@Column(name = "created_at", nullable = false, updatable = false)
-	@CreationTimestamp
-	private OffsetDateTime createdAt;
 }

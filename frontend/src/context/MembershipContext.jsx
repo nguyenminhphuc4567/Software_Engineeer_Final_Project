@@ -41,8 +41,8 @@ export function MembershipProvider({ children }) {
   useEffect(() => { refresh() }, [refresh])
 
   // Đăng ký/gia hạn: server tính ngày, số buổi và hóa đơn; client chỉ hiển thị kết quả trả về
-  const register = useCallback(async (planId, mode, paymentMethod) => {
-    const res = await api.registerMembership({ planId, mode, paymentMethod })
+  const register = useCallback(async (planId, mode, paymentMethod, simulateFailure = false) => {
+    const res = await api.registerMembership({ planId, mode, paymentMethod, simulateFailure })
     seq.current += 1
     setMembership(res.membership)
     setPurchases((list) => [res.purchase, ...list.filter((x) => x.id !== res.purchase.id)])

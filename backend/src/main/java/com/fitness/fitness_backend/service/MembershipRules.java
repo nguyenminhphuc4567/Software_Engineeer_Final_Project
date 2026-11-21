@@ -14,6 +14,8 @@ public final class MembershipRules {
 
 	public static final String CANCELLED = "CANCELLED";
 
+	public static final String PENDING = "PENDING";
+
 	public static final String MSG_NOT_EFFECTIVE = "Gói tập của bạn không còn hiệu lực vào ngày này.";
 
 	public static final String MSG_NOT_STARTED = "Gói tập của bạn chưa bắt đầu có hiệu lực vào ngày này.";
@@ -28,6 +30,9 @@ public final class MembershipRules {
 		if (CANCELLED.equals(dbStatus)) {
 			return CANCELLED;
 		}
+		if (PENDING.equals(dbStatus)) {
+			return PENDING;
+		}
 		if (EXPIRED.equals(dbStatus) || endDate.isBefore(today)) {
 			return EXPIRED;
 		}
@@ -37,6 +42,9 @@ public final class MembershipRules {
 	/** null nếu đủ điều kiện đặt lịch vào ngày {@code onDate}, ngược lại là lý do (tiếng Việt). */
 	public static String ineligibleReason(String dbStatus, LocalDate startDate, LocalDate endDate, int remainingSessions,
 			LocalDate onDate) {
+		if (PENDING.equals(dbStatus)) {
+			return "Gói tập đang ở trạng thái chờ thanh toán tại quầy lễ tân.";
+		}
 		if (!ACTIVE.equals(dbStatus)) {
 			return MSG_NOT_EFFECTIVE;
 		}

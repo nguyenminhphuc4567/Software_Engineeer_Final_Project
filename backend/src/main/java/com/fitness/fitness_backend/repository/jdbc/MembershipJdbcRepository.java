@@ -20,7 +20,7 @@ public class MembershipJdbcRepository {
 	}
 
 	public record InvoiceRow(long id, long membershipId, String itemName, BigDecimal amount, String method,
-			LocalDate paidAt, boolean paid) {
+			String status, LocalDate paidAt, boolean paid) {
 	}
 
 	private static final String SELECT = """
@@ -81,18 +81,22 @@ public class MembershipJdbcRepository {
 				.stream().findFirst();
 	}
 
-	public long insert(long memberId, long planId, LocalDate start, LocalDate end, int sessions) {
+	public long insert(long memberId, long planId, LocalDate start, LocalDate end, int sessions, String status) {
 		Long id = jdbc.queryForObject("""
 				INSERT INTO member_membership
 				       (member_id, plan_id, start_date, end_date, total_pt_sessions, remaining_pt_sessions, status)
-				VALUES (:member, :plan, :start, :end, :sessions, :sessions, 'ACTIVE')
+				VALUES (:member, :plan, :start, :end, :sessions, :sessions, :status)
 				RETURNING id
 				""", new MapSqlParameterSource().addValue("member", memberId).addValue("plan", planId)
-				.addValue("start", start).addValue("end", end).addValue("sessions", sessions), Long.class);
+				.addValue("start", start).addValue("end", end).addValue("sessions", sessions).addValue("status", status), Long.class);
 		if (id == null) {
 			throw new IllegalStateException("Không tạo được membership.");
 		}
 		return id;
+	}
+
+	public long insert(long memberId, long planId, LocalDate start, LocalDate end, int sessions) {
+		return insert(memberId, planId, start, end, sessions, "ACTIVE");
 	}
 
 	/** Gia hạn cộng dồn: thêm thời hạn và số buổi vào gói đang ACTIVE, đổi sang gói vừa mua. */
@@ -112,17 +116,21 @@ public class MembershipJdbcRepository {
 				new MapSqlParameterSource("id", membershipId));
 	}
 
-	public long insertInvoice(long membershipId, long planId, BigDecimal amount, String method) {
+	public long insertInvoice(long membershipId, long planId, BigDecimal amount, String method, String status, boolean isPaid) {
 		Long id = jdbc.queryForObject("""
-				INSERT INTO payment_invoice (membership_id, plan_id, amount, method, paid_at)
-				VALUES (:m, :plan, :amount, :method, now())
+				INSERT INTO payment_invoice (membership_id, plan_id, amount, method, status, paid_at, created_at)
+				VALUES (:m, :plan, :amount, :method, :status, CASE WHEN :paid THEN now() ELSE NULL END, now())
 				RETURNING id
 				""", new MapSqlParameterSource().addValue("m", membershipId).addValue("plan", planId).addValue("amount", amount)
-				.addValue("method", method), Long.class);
+				.addValue("method", method).addValue("status", status).addValue("paid", isPaid), Long.class);
 		if (id == null) {
 			throw new IllegalStateException("Không tạo được hóa đơn.");
 		}
 		return id;
+	}
+
+	public long insertInvoice(long membershipId, long planId, BigDecimal amount, String method) {
+		return insertInvoice(membershipId, planId, amount, method, "PAID", true);
 	}
 
 	public Optional<InvoiceRow> findInvoice(long invoiceId) {
@@ -136,7 +144,7 @@ public class MembershipJdbcRepository {
 	}
 
 	private static final String INVOICE_SELECT = """
-			SELECT i.id, i.membership_id, p.name AS item_name, i.amount, i.method,
+			SELECT i.id, i.membership_id, p.name AS item_name, i.amount, i.method, i.status,
 			       (i.paid_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS paid_date, (i.paid_at IS NOT NULL) AS paid
 			  FROM payment_invoice i
 			  JOIN member_membership mm ON mm.id = i.membership_id
@@ -144,8 +152,75 @@ public class MembershipJdbcRepository {
 			""";
 
 	private static InvoiceRow mapInvoice(ResultSet rs, int i) throws SQLException {
+		String status = rs.getString("status");
+		if (status == null || status.isBlank()) {
+			status = rs.getBoolean("paid") ? "PAID" : "PENDING";
+		}
 		return new InvoiceRow(rs.getLong("id"), rs.getLong("membership_id"), rs.getString("item_name"),
-				rs.getBigDecimal("amount"), rs.getString("method"), rs.getObject("paid_date", LocalDate.class),
+				rs.getBigDecimal("amount"), rs.getString("method"), status, rs.getObject("paid_date", LocalDate.class),
 				rs.getBoolean("paid"));
+	}
+
+	public Optional<InvoiceRow> findInvoiceForUpdate(long invoiceId) {
+		return jdbc.query(INVOICE_SELECT + " WHERE i.id = :id FOR UPDATE OF i",
+				new MapSqlParameterSource("id", invoiceId), MembershipJdbcRepository::mapInvoice).stream().findFirst();
+	}
+
+	public Optional<Row> findMembershipForUpdate(long membershipId) {
+		return jdbc.query(SELECT + " WHERE mm.id = :id FOR UPDATE OF mm",
+				new MapSqlParameterSource("id", membershipId), MembershipJdbcRepository::map).stream().findFirst();
+	}
+
+	public int updateInvoiceStatus(long invoiceId, String status, boolean setPaidAt) {
+		return jdbc.update("""
+				UPDATE payment_invoice
+				   SET status = :status,
+				       paid_at = CASE WHEN :setPaidAt THEN now() ELSE paid_at END
+				 WHERE id = :id
+				""", new MapSqlParameterSource().addValue("id", invoiceId).addValue("status", status).addValue("setPaidAt", setPaidAt));
+	}
+
+	public int activateMembership(long membershipId, LocalDate start, LocalDate end) {
+		return jdbc.update("""
+				UPDATE member_membership
+				   SET status = 'ACTIVE', start_date = :start, end_date = :end
+				 WHERE id = :id
+				""", new MapSqlParameterSource().addValue("id", membershipId).addValue("start", start).addValue("end", end));
+	}
+
+	public record StaffInvoiceRow(long id, long membershipId, long memberId, String memberName, String memberPhone,
+			String planName, BigDecimal amount, String method, String status, LocalDate createdDate, LocalDate paidDate) {
+	}
+
+	public List<StaffInvoiceRow> findAllStaffInvoices(String statusFilter) {
+		String sql = """
+				SELECT i.id, i.membership_id, mm.member_id,
+				       COALESCE(mp.full_name, a.email) AS member_name,
+				       COALESCE(a.phone, '') AS member_phone,
+				       p.name AS plan_name, i.amount, i.method, i.status,
+				       (i.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS created_date,
+				       (i.paid_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS paid_date
+				  FROM payment_invoice i
+				  JOIN member_membership mm ON mm.id = i.membership_id
+				  JOIN membership_plan p    ON p.id = i.plan_id
+				  JOIN account a            ON a.id = mm.member_id
+				  LEFT JOIN member_profile mp ON mp.account_id = a.id
+				 WHERE (CAST(:status AS varchar) IS NULL OR i.status = CAST(:status AS varchar))
+				 ORDER BY i.id DESC
+				""";
+		return jdbc.query(sql, new MapSqlParameterSource("status", (statusFilter == null || statusFilter.isBlank() || "ALL".equalsIgnoreCase(statusFilter)) ? null : statusFilter),
+				(rs, rowNum) -> new StaffInvoiceRow(
+						rs.getLong("id"),
+						rs.getLong("membership_id"),
+						rs.getLong("member_id"),
+						rs.getString("member_name"),
+						rs.getString("member_phone"),
+						rs.getString("plan_name"),
+						rs.getBigDecimal("amount"),
+						rs.getString("method"),
+						rs.getString("status"),
+						rs.getObject("created_date", LocalDate.class),
+						rs.getObject("paid_date", LocalDate.class)
+				));
 	}
 }

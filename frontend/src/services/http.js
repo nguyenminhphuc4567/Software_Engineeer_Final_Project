@@ -137,4 +137,8 @@ export const api = {
   createAdminStaff: (body) => request('POST', '/api/admin/staff', { body }),
   updateAdminStaffStatus: (id, status) => request('PUT', `/api/admin/staff/${id}/status`, { body: { status } }),
   updateAdminStaffPermissions: (id, permissions) => request('PUT', `/api/admin/staff/${id}/permissions`, { body: { permissions } }),
+  // --- THANH TOÁN & HÓA ĐƠN (MỨC 1) ---
+  staffPayments: (status) => request('GET', '/api/staff/payments', { query: status ? { status } : {} }),
+  confirmStaffPayment: (invoiceId) => request('PUT', `/api/staff/payments/${invoiceId}/confirm`),
+  refundStaffPayment: (invoiceId, reason) => request('PUT', `/api/staff/payments/${invoiceId}/refund`, { body: { reason } }),
 }

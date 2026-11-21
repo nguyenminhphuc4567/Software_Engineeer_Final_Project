@@ -13,7 +13,7 @@ const planStatus = { ACTIVE: 'Đang hoạt động', EXPIRED: 'Hết hạn', CAN
 export default function PurchaseHistory() {
   const { purchases, membership, state, error, refresh } = useMembership()
   const [filter, setFilter] = useState('ALL')
-  const mine = useMemo(() => [...purchases].sort((a, b) => `${b.paidAt}${String(b.id).padStart(12, '0')}`.localeCompare(`${a.paidAt}${String(a.id).padStart(12, '0')}`)), [purchases])
+  const mine = useMemo(() => [...purchases].sort((a, b) => Number(b.id) - Number(a.id)), [purchases])
   const totalSpent = mine.filter((p) => p.status === 'PAID').reduce((sum, p) => sum + Number(p.amount || 0), 0)
   const remainingDays = membership?.status === 'ACTIVE' ? membership.daysRemaining : 0
   const visible = mine.filter((p) => filter === 'ALL' || p.status === filter)
@@ -56,7 +56,7 @@ export default function PurchaseHistory() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[650px] text-left text-sm text-slate-200">
             <thead><tr className="border-b border-slate-700 text-xs text-slate-400"><th className="p-3">Mã giao dịch</th><th>Dịch vụ</th><th>Ngày</th><th>Phương thức</th><th>Số tiền</th><th>Trạng thái</th></tr></thead>
-            <tbody>{visible.map((p) => <tr key={p.id} className="border-b border-slate-800"><td className="p-3 font-mono text-xs">{p.code}</td><td>{p.itemName}</td><td>{fmtDate(p.paidAt)}</td><td>{methodText[p.method] || p.method}</td><td className="font-semibold">{money(p.amount)}</td><td><span className={`status-chip ${statusClass[p.status] || ''}`}>{statusText[p.status] || p.status}</span></td></tr>)}</tbody>
+            <tbody>{visible.map((p) => <tr key={p.id} className="border-b border-slate-800"><td className="p-3 font-mono text-xs">{p.code}</td><td>{p.itemName}</td><td>{p.paidAt ? fmtDate(p.paidAt) : 'Chờ xác nhận'}</td><td>{methodText[p.method] || p.method}</td><td className="font-semibold">{money(p.amount)}</td><td><span className={`status-chip ${statusClass[p.status] || ''}`}>{statusText[p.status] || p.status}</span></td></tr>)}</tbody>
           </table>
           {!visible.length && state !== 'loading' && <p className="py-10 text-center text-sm text-slate-400">Chưa có giao dịch phù hợp.</p>}
         </div>

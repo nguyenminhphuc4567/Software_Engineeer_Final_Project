@@ -60,6 +60,7 @@ export default function PlansPage() {
   const [selectedPlan, setSelectedPlan] = useState(null)
   const [step, setStep] = useState('detail') // detail | checkout | success
   const [method, setMethod] = useState(PAYMENT_METHODS[0].id)
+  const [simulateFail, setSimulateFail] = useState(false)
   const [mode, setMode] = useState('EXTEND') // EXTEND | REPLACE (khi đang có gói ACTIVE)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -118,7 +119,7 @@ export default function PlansPage() {
     if (submitting) return
     setSubmitting(true)
     setError('')
-    const res = await registerMembership(selectedPlan.id, method, { mode: hasActive ? mode : 'REPLACE' })
+    const res = await registerMembership(selectedPlan.id, method, { mode: hasActive ? mode : 'REPLACE', simulateFailure: method === 'SIMULATED' ? simulateFail : false })
     setSubmitting(false)
     if (!res.ok) { setError(res.message); return }
     setResult(res)

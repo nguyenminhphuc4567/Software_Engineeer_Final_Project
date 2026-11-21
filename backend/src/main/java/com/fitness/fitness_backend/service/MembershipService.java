@@ -21,6 +21,7 @@ import com.fitness.fitness_backend.repository.jdbc.MembershipJdbcRepository;
 import com.fitness.fitness_backend.repository.jdbc.MembershipJdbcRepository.InvoiceRow;
 import com.fitness.fitness_backend.repository.jdbc.MembershipJdbcRepository.Row;
 import com.fitness.fitness_backend.repository.jdbc.PlanJdbcRepository;
+import com.fitness.fitness_backend.service.payment.PaymentGateway;
 import com.fitness.fitness_backend.validation.Validators;
 
 @Service
@@ -33,11 +34,14 @@ public class MembershipService {
 	private final PlanJdbcRepository plans;
 
 	private final Clock clock;
+	private final PaymentGateway paymentGateway;
 
-	public MembershipService(MembershipJdbcRepository memberships, PlanJdbcRepository plans, Clock clock) {
+	public MembershipService(MembershipJdbcRepository memberships, PlanJdbcRepository plans, Clock clock,
+			PaymentGateway paymentGateway) {
 		this.memberships = memberships;
 		this.plans = plans;
 		this.clock = clock;
+		this.paymentGateway = paymentGateway;
 	}
 
 	/** Gói hiện tại (ACTIVE) hoặc gói gần nhất để hiển thị Hết hạn/Đã hủy. Rỗng nếu chưa từng đăng ký. */
@@ -89,7 +93,18 @@ public class MembershipService {
 
 		Optional<Row> active = memberships.findActiveForUpdate(memberId);
 		boolean extend = active.isPresent() && modeText.equals("EXTEND");
+		boolean simulateFailure = Boolean.TRUE.equals(req.simulateFailure());
 		long membershipId;
+		long invoiceId;
+
+		if ("SIMULATED".equals(method)) {
+			var payRes = paymentGateway.charge(memberId, plan.id(), plan.price(), method, simulateFailure);
+			if (!payRes.success()) {
+				long failedMm = memberships.insert(memberId, plan.id(), today, today, 0, "CANCELLED");
+				memberships.insertInvoice(failedMm, plan.id(), plan.price(), method, "FAILED", false);
+				throw ApiException.badRequest(payRes.errorMessage(), Map.of("payment", payRes.errorMessage()));
+			}
+
 		if (extend) {
 			Row cur = active.get();
 			memberships.extend(cur.id(), plan.id(), cur.endDate().plus(plan.durationDays(), ChronoUnit.DAYS), plan.ptSessions());
@@ -98,9 +113,21 @@ public class MembershipService {
 		else {
 			active.ifPresent(cur -> memberships.cancel(cur.id()));
 			membershipId = memberships.insert(memberId, plan.id(), today, today.plus(plan.durationDays(), ChronoUnit.DAYS),
-					plan.ptSessions());
+					plan.ptSessions(), "ACTIVE");
 		}
-		long invoiceId = memberships.insertInvoice(membershipId, plan.id(), plan.price(), method);
+		invoiceId = memberships.insertInvoice(membershipId, plan.id(), plan.price(), method, "PAID", true);
+		}
+		else {
+			if (extend) {
+				membershipId = active.get().id();
+			}
+			else {
+				active.ifPresent(cur -> memberships.cancel(cur.id()));
+				membershipId = memberships.insert(memberId, plan.id(), today, today.plus(plan.durationDays(), ChronoUnit.DAYS),
+						plan.ptSessions(), "PENDING");
+			}
+			invoiceId = memberships.insertInvoice(membershipId, plan.id(), plan.price(), method, "PENDING", false);
+		}
 
 		Row saved = memberships.findById(membershipId).orElseThrow();
 		InvoiceRow invoice = memberships.findInvoice(invoiceId).orElseThrow();
@@ -116,7 +143,8 @@ public class MembershipService {
 	}
 
 	static PurchaseDto toPurchase(InvoiceRow i) {
+		String st = i.status() != null && !i.status().isBlank() ? i.status() : (i.paid() ? "PAID" : "PENDING");
 		return new PurchaseDto(i.id(), String.format("PAY-%06d", i.id()), i.membershipId(), i.itemName(), i.amount(),
-				i.method(), i.paid() ? "PAID" : "PENDING", i.paidAt());
+				i.method(), st, i.paidAt());
 	}
 }

@@ -471,9 +471,9 @@ export function AppDataProvider({ children }) {
   // Member đăng ký / gia hạn Membership (UC-05): gọi API, server tính ngày hiệu lực, số buổi và hóa đơn.
   // mode: 'extend' | 'replace'. Trả về { ok, ... } hoặc { ok:false, message, fieldErrors } như các hàm khác.
   const METHOD_CODE = { 'Tiền mặt tại quầy': 'CASH', 'Chuyển khoản ngân hàng': 'TRANSFER', 'Thẻ / Ví điện tử (giả lập)': 'SIMULATED' }
-  const registerMembership = async (planId, method, { mode = 'replace' } = {}) => {
+  const registerMembership = async (planId, method, { mode = 'replace', simulateFailure = false } = {}) => {
     try {
-      const res = await apiRegister(planId, mode.toUpperCase(), METHOD_CODE[method] || method)
+      const res = await apiRegister(planId, mode.toUpperCase(), METHOD_CODE[method] || method, simulateFailure)
       setData((curr) => ({ ...curr, sessionDeltas: { ...(curr.sessionDeltas || {}), [CURRENT_MEMBER.id]: 0 } }))
       return ok(res)
     } catch (e) {

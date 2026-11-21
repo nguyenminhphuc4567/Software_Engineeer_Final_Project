@@ -1,9 +1,11 @@
 package com.fitness.fitness_backend.dto.request;
 
 /**
- * planId: gói muốn đăng ký.
- * mode: EXTEND (cộng dồn vào gói đang ACTIVE) hoặc REPLACE (thay gói, bắt đầu từ hôm nay). Mặc định REPLACE.
- * paymentMethod: CASH, TRANSFER hoặc SIMULATED.
+ * Yêu cầu đăng ký/gia hạn gói tập (UC-05).
+ * simulateFailure: cờ tùy chọn dùng demo UC-05 AF-3 (thanh toán giả lập thất bại).
  */
-public record RegisterMembershipRequest(Long planId, String mode, String paymentMethod) {
+public record RegisterMembershipRequest(Long planId, String paymentMethod, String mode, Boolean simulateFailure) {
+	public RegisterMembershipRequest(Long planId, String paymentMethod, String mode) {
+		this(planId, paymentMethod, mode, false);
+	}
 }

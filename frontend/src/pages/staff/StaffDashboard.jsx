@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState, useEffect, useCallback } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { api } from '../../services/http'
 import { fmtDate } from '../../utils/datetime'
@@ -9,6 +9,7 @@ const TABS = [
   ['pts', 'Huấn luyện viên'],
   ['plans', 'Membership'],
   ['bookings', 'Booking'],
+  ['payments', 'Thu phí & Hóa đơn'],
   ['feedback', 'Phản ánh dịch vụ'],
 ]
 
@@ -122,6 +123,7 @@ export default function StaffDashboard() {
     return TABS.filter(([key]) => {
       if (key === 'overview') return true
       if (key === 'feedback') return true
+      if (key === 'payments') return user?.role === 'ADMIN' || staffPerms.includes('plans') || staffPerms.includes('payments')
       if (user?.role === 'ADMIN') return true
       return staffPerms.includes(key)
     })
@@ -131,6 +133,63 @@ export default function StaffDashboard() {
 
   const [search, setSearch] = useState('')
   const [bookingStatus, setBookingStatus] = useState('ALL')
+  // Quản lý hóa đơn & thu phí (Mức 1)
+  const [payments, setPayments] = useState([])
+  const [loadingPayments, setLoadingPayments] = useState(false)
+  const [paymentFilter, setPaymentFilter] = useState('ALL')
+  const [paymentSearch, setPaymentSearch] = useState('')
+  const [refundModal, setRefundModal] = useState(null)
+  const [refundReason, setRefundReason] = useState('')
+  const [paymentActionLoading, setPaymentActionLoading] = useState(false)
+
+  const loadPayments = useCallback(async () => {
+    setLoadingPayments(true)
+    try {
+      const res = await api.staffPayments()
+      setPayments(Array.isArray(res) ? res : [])
+    } catch (err) {
+      console.error('Không tải được danh sách thanh toán:', err)
+    } finally {
+      setLoadingPayments(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (tab === 'payments') {
+      loadPayments()
+    }
+  }, [tab, loadPayments])
+
+  const handleConfirmPayment = async (inv) => {
+    if (!window.confirm(`Xác nhận đã thu ${money(inv.amount)} cho hóa đơn ${inv.code} của hội viên ${inv.memberName}?`)) return
+    setPaymentActionLoading(true)
+    try {
+      await api.confirmStaffPayment(inv.id)
+      alert(`Đã xác nhận thu tiền thành công cho hóa đơn ${inv.code}! Gói tập đã được kích hoạt.`)
+      await loadPayments()
+    } catch (err) {
+      alert(`Lỗi xác nhận: ${err.message || 'Không thể xác nhận'}`)
+    } finally {
+      setPaymentActionLoading(false)
+    }
+  }
+
+  const handleRefundPayment = async () => {
+    if (!refundModal) return
+    setPaymentActionLoading(true)
+    try {
+      await api.refundStaffPayment(refundModal.id, refundReason || 'Hoàn tiền tại quầy theo yêu cầu')
+      alert(`Đã hoàn tiền cho hóa đơn ${refundModal.code}! Gói tập tương ứng đã được hủy.`)
+      setRefundModal(null)
+      setRefundReason('')
+      await loadPayments()
+    } catch (err) {
+      alert(`Lỗi hoàn tiền: ${err.message || 'Không thể hoàn tiền'}`)
+    } finally {
+      setPaymentActionLoading(false)
+    }
+  }
+
   const [feedbackRoleTab, setFeedbackRoleTab] = useState("MEMBER")
   const [memberThreads, setMemberThreads] = useState([])
   const [ptThreads, setPtThreads] = useState([])
@@ -904,6 +963,177 @@ export default function StaffDashboard() {
         )}
 
         {/* TAB PHẢN ÁNH DỊCH VỤ - PHÂN BIỆT RÕ 2 KHU VỰC: HỘI VIÊN VÀ PT */}
+        {tab === "payments" && (() => {
+          const visiblePayments = payments.filter((p) => {
+            const matchStatus = paymentFilter === 'ALL' || p.status === paymentFilter
+            const matchQuery = !paymentSearch.trim() || `${p.code} ${p.memberName} ${p.memberPhone} ${p.planName}`.toLowerCase().includes(paymentSearch.toLowerCase())
+            return matchStatus && matchQuery
+          })
+          const pendingCount = payments.filter((p) => p.status === 'PENDING').length
+          const pendingTotal = payments.filter((p) => p.status === 'PENDING').reduce((s, p) => s + Number(p.amount || 0), 0)
+          const paidTotal = payments.filter((p) => p.status === 'PAID').reduce((s, p) => s + Number(p.amount || 0), 0)
+          const refundedTotal = payments.filter((p) => p.status === 'REFUNDED').reduce((s, p) => s + Number(p.amount || 0), 0)
+
+          return (
+            <div className="space-y-6">
+              {/* Thẻ thống kê nhanh */}
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
+                  <p className="text-xs font-bold tracking-wider text-amber-400">CHỜ THU TIỀN (PENDING)</p>
+                  <strong className="mt-2 block text-2xl font-black text-white">{money(pendingTotal)}</strong>
+                  <p className="mt-1 text-xs text-amber-300">{pendingCount} hóa đơn đang chờ lễ tân xác nhận</p>
+                </div>
+                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5">
+                  <p className="text-xs font-bold tracking-wider text-emerald-400">ĐÃ THU THỰC TẾ (PAID)</p>
+                  <strong className="mt-2 block text-2xl font-black text-white">{money(paidTotal)}</strong>
+                  <p className="mt-1 text-xs text-emerald-300">Tổng doanh thu gói đã vào tài khoản</p>
+                </div>
+                <div className="rounded-2xl border border-purple-500/30 bg-purple-500/10 p-5">
+                  <p className="text-xs font-bold tracking-wider text-purple-400">ĐÃ HOÀN TIỀN (REFUNDED)</p>
+                  <strong className="mt-2 block text-2xl font-black text-white">{money(refundedTotal)}</strong>
+                  <p className="mt-1 text-xs text-purple-300">Tổng tiền đã hoàn trả cho khách</p>
+                </div>
+              </div>
+
+              {/* Bộ lọc & tìm kiếm */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4">
+                <div className="flex flex-1 flex-wrap items-center gap-3 min-w-[280px]">
+                  <input
+                    type="text"
+                    className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500"
+                    placeholder="🔍 Tìm theo mã HĐ, tên hội viên, SĐT..."
+                    value={paymentSearch}
+                    onChange={(e) => setPaymentSearch(e.target.value)}
+                  />
+                  <select
+                    className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                    value={paymentFilter}
+                    onChange={(e) => setPaymentFilter(e.target.value)}
+                  >
+                    <option value="ALL">Tất cả trạng thái</option>
+                    <option value="PENDING">Chờ thu tiền (PENDING)</option>
+                    <option value="PAID">Đã thanh toán (PAID)</option>
+                    <option value="REFUNDED">Đã hoàn tiền (REFUNDED)</option>
+                    <option value="FAILED">Thất bại (FAILED)</option>
+                  </select>
+                </div>
+                <button className="btn-secondary text-xs px-3 py-2" onClick={loadPayments} disabled={loadingPayments}>
+                  {loadingPayments ? 'Đang tải…' : '🔄 Làm mới'}
+                </button>
+              </div>
+
+              {/* Bảng danh sách hóa đơn */}
+              <div className="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-900">
+                <table className="w-full text-left text-sm text-slate-200">
+                  <thead className="border-b border-slate-700 bg-slate-950/60 text-xs text-slate-400">
+                    <tr>
+                      <th className="p-3">Mã HĐ</th>
+                      <th>Hội viên</th>
+                      <th>Gói tập</th>
+                      <th>Số tiền</th>
+                      <th>Phương thức</th>
+                      <th>Ngày tạo</th>
+                      <th>Trạng thái</th>
+                      <th className="text-right p-3">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visiblePayments.map((p) => {
+                      const isPending = p.status === 'PENDING';
+                      const isPaid = p.status === 'PAID';
+                      const isRefunded = p.status === 'REFUNDED';
+                      return (
+                        <tr key={p.id} className="border-b border-slate-800 hover:bg-slate-800/40">
+                          <td className="p-3 font-mono text-xs font-bold text-slate-300">{p.code}</td>
+                          <td>
+                            <strong className="block text-white">{p.memberName}</strong>
+                            <span className="text-xs text-slate-400">{p.memberPhone || '—'}</span>
+                          </td>
+                          <td>{p.planName}</td>
+                          <td className="font-semibold text-emerald-300">{money(p.amount)}</td>
+                          <td>
+                            <span className="text-xs text-slate-300">
+                              {p.method === 'CASH' ? 'Tiền mặt' : p.method === 'TRANSFER' ? 'Chuyển khoản' : 'Ví/Thẻ'}
+                            </span>
+                          </td>
+                          <td className="text-xs text-slate-400">{p.createdDate || p.paidDate || '—'}</td>
+                          <td>
+                            <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                              isPending ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
+                              isPaid ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
+                              isRefunded ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' :
+                              'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                            }`}>
+                              {isPending ? 'Chờ thu' : isPaid ? 'Đã thu' : isRefunded ? 'Đã hoàn' : 'Thất bại'}
+                            </span>
+                          </td>
+                          <td className="p-3 text-right">
+                            {isPending && (
+                              <button
+                                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 transition"
+                                onClick={() => handleConfirmPayment(p)}
+                                disabled={paymentActionLoading}
+                              >
+                                ✓ Xác nhận đã thu
+                              </button>
+                            )}
+                            {isPaid && (
+                              <button
+                                className="rounded-lg border border-rose-500/50 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-300 hover:bg-rose-500/20 transition"
+                                onClick={() => { setRefundModal(p); setRefundReason(''); }}
+                                disabled={paymentActionLoading}
+                              >
+                                ↩ Hoàn tiền
+                              </button>
+                            )}
+                            {!isPending && !isPaid && (
+                              <span className="text-xs text-slate-500">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                {!visiblePayments.length && !loadingPayments && (
+                  <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy giao dịch nào phù hợp.</p>
+                )}
+              </div>
+
+              {/* Modal hoàn tiền */}
+              {refundModal && (
+                <div className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+                  <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
+                    <h3 className="text-lg font-bold text-white">Hoàn tiền hóa đơn {refundModal.code}</h3>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Hội viên: <strong className="text-white">{refundModal.memberName}</strong> • Số tiền: <strong className="text-rose-400">{money(refundModal.amount)}</strong>
+                    </p>
+                    <p className="mt-3 text-xs text-rose-300/90 leading-relaxed bg-rose-500/10 p-3 rounded-xl border border-rose-500/20">
+                      ⚠️ Lưu ý: Khi hoàn tiền, gói tập <strong>{refundModal.planName}</strong> của hội viên sẽ lập tức bị hủy bỏ (CANCELLED) và ghi nhận vào lịch sử kiểm toán hệ thống.
+                    </p>
+                    <div className="mt-4">
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">Lý do hoàn tiền:</label>
+                      <textarea
+                        className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-sm text-white placeholder-slate-500"
+                        rows="3"
+                        placeholder="Nhập lý do khách yêu cầu hoàn tiền..."
+                        value={refundReason}
+                        onChange={(e) => setRefundReason(e.target.value)}
+                      />
+                    </div>
+                    <div className="mt-6 flex justify-end gap-3">
+                      <button className="btn-secondary text-xs px-4 py-2" onClick={() => setRefundModal(null)} disabled={paymentActionLoading}>Hủy bỏ</button>
+                      <button className="btn-primary text-xs px-4 py-2 bg-rose-600 hover:bg-rose-500" onClick={handleRefundPayment} disabled={paymentActionLoading}>
+                        {paymentActionLoading ? 'Đang xử lý…' : 'Xác nhận hoàn tiền'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+        })()}
+
         {tab === "feedback" && (
           <section className={panel}>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
