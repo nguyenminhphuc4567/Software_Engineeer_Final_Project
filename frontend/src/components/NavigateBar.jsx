@@ -1,21 +1,33 @@
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { mockPTs } from '../data/mockPTs'
-import { useAppData, CURRENT_PT_ID, CURRENT_MEMBER } from '../context/AppDataContext'
+import { useAppData, CURRENT_MEMBER } from '../context/AppDataContext'
 import { useAuth } from '../context/AuthContext'
+import { api } from '../services/http'
 import ProfileAvatar from './ProfileAvatar'
 import ClayNavIcon from './ClayNavIcon'
 
 function NavigateBar() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { membership, bookings, resetDemo } = useAppData()
+  const { membership, resetDemo } = useAppData()
   const { user, logout } = useAuth()
 
   const role = user?.role || 'MEMBER' // role lấy từ phiên đã xác thực với server
-  const pendingCount = bookings.filter((b) => b.ptId === CURRENT_PT_ID && b.status === 'PENDING').length
-  const ptName = mockPTs.find((p) => p.id === CURRENT_PT_ID)?.name
-  const profileName = role === 'PT' ? ptName : CURRENT_MEMBER.name
-  const fallbackAvatar = role === 'PT' ? mockPTs.find((p) => p.id === CURRENT_PT_ID)?.avatar : undefined
+  const [pendingCount, setPendingCount] = useState(0)
+  const profileName = role === 'PT' ? (user?.fullName || user?.email || 'Huấn luyện viên') : CURRENT_MEMBER.name
+  const fallbackAvatar = role === 'PT' ? user?.avatar || undefined : undefined
+
+  useEffect(() => {
+    if (role !== 'PT') {
+      setPendingCount(0)
+      return undefined
+    }
+    let active = true
+    api.ptBookings()
+      .then((rows) => { if (active) setPendingCount((rows || []).filter((booking) => booking.status === 'PENDING').length) })
+      .catch(() => { if (active) setPendingCount(0) })
+    return () => { active = false }
+  }, [role, user?.id])
 
   const links =
     role === 'PT'
@@ -85,7 +97,7 @@ function NavigateBar() {
         </div>
         {role === 'PT' ? (
           <span className="nav-session-badge">
-            HLV <strong>{ptName}</strong>
+            HLV <strong>{profileName}</strong>
           </span>
         ) : (
           <span className="nav-session-badge">

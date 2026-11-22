@@ -28,7 +28,12 @@ public class StaffOperationService {
 
 	public List<StaffPtResponse> getPts() {
 		String sql = """
-			SELECT a.id, a.email, a.phone, a.status,
+			SELECT a.id, a.email, a.phone,
+			       CASE
+			         WHEN a.status = 'PENDING_VERIFICATION' OR (a.status = 'ACTIVE' AND pt.is_active = false) THEN 'PENDING'
+			         WHEN a.status = 'ACTIVE' AND pt.is_active = true THEN 'ACTIVE'
+			         ELSE 'INACTIVE'
+			       END AS status,
 			       pt.full_name, pt.avatar, pt.bio, pt.specialties, pt.gender,
 			       pt.price, pt.rating, pt.reviews_count, pt.experience_years
 			FROM account a
@@ -61,9 +66,21 @@ public class StaffOperationService {
 	@Transactional
 	public void updatePtStatus(Long ptId, String status) {
 		User pt = userRepository.findById(ptId)
+				.filter(user -> "PT".equals(user.getRole()))
 				.orElseThrow(() -> ApiException.notFound("Không tìm thấy PT id: " + ptId));
-		pt.setStatus(status);
+		String normalized = status == null ? "" : status.trim().toUpperCase(java.util.Locale.ROOT);
+		boolean active = "ACTIVE".equals(normalized);
+		if (!active && !"INACTIVE".equals(normalized) && !"LOCKED".equals(normalized)) {
+			throw ApiException.badRequest("Trạng thái PT phải là ACTIVE hoặc INACTIVE.",
+					java.util.Map.of("status", "Chọn ACTIVE để duyệt hoặc INACTIVE để khóa."));
+		}
+		String accountStatus = active ? "ACTIVE" : "LOCKED";
+		pt.setStatus(accountStatus);
 		userRepository.save(pt);
+		var params = new MapSqlParameterSource().addValue("id", ptId)
+				.addValue("active", active).addValue("status", accountStatus);
+		jdbc.update("UPDATE pt_profile SET is_active = :active WHERE account_id = :id", params);
+		jdbc.update("UPDATE employee_profile SET status = :status WHERE account_id = :id", params);
 	}
 
 	public List<StaffMemberResponse> getMembers() {

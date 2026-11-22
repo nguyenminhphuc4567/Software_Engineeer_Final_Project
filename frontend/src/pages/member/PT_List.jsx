@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../../services/http'
+import PtImage from '../../components/PtImage'
 
 const mapPt = (pt) => ({ ...pt, name: pt.fullName, experience: pt.experienceYears })
 
@@ -63,7 +64,7 @@ export default function PTList() {
         <div className="pt-directory-grid">
           {list.map((pt) => (
             <article key={pt.id} className="pt-directory-card">
-              <div className="pt-card-cover"><img src={pt.avatar} alt={pt.name} /><span className="pt-card-rating">★ {pt.rating} <small>({pt.reviewsCount})</small></span></div>
+              <div className="pt-card-cover"><PtImage src={pt.avatar} alt={pt.name} className="pt-cover-photo" /><span className="pt-card-rating">★ {pt.rating} <small>({pt.reviewsCount})</small></span></div>
               <div className="pt-card-body"><div className="pt-card-title"><div><p className="fb-eyebrow">PERSONAL TRAINER</p><h3>{pt.name}</h3></div><span className="pt-card-experience">{pt.experience}+ năm<br />kinh nghiệm</span></div>
                 <div className="pt-card-tags">{pt.specialties.map((tag) => <span key={tag}>{tag}</span>)}</div>
                 <p className="pt-card-bio">{pt.bio}</p>

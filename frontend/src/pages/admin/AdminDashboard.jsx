@@ -93,6 +93,7 @@ export default function AdminDashboard() {
 
   // Real backend states
   const [employees, setEmployees] = useState([])
+  const [pendingPts, setPendingPts] = useState([])
   const [payrollRecords, setPayrollRecords] = useState([])
   const [staffAccounts, setStaffAccounts] = useState([])
   const [plans, setPlans] = useState([])
@@ -118,11 +119,12 @@ export default function AdminDashboard() {
   const loadAllData = async (targetMonth = month) => {
     setLoading(true)
     try {
-      const [empRes, staffRes, payRes, planRes] = await Promise.allSettled([
+      const [empRes, staffRes, payRes, planRes, pendingPtRes] = await Promise.allSettled([
         api.adminEmployees(),
         api.adminStaff(),
         api.adminPayroll(targetMonth),
         api.adminPlans(),
+        api.pendingPtRegistrations(),
       ])
 
       if (empRes.status === 'fulfilled' && Array.isArray(empRes.value)) {
@@ -147,6 +149,9 @@ export default function AdminDashboard() {
       }
       if (planRes.status === 'fulfilled' && Array.isArray(planRes.value)) {
         setPlans(planRes.value)
+      }
+      if (pendingPtRes.status === 'fulfilled' && Array.isArray(pendingPtRes.value)) {
+        setPendingPts(pendingPtRes.value)
       }
     } catch (err) {
       console.error('Lỗi nạp dữ liệu Admin:', err)
@@ -209,35 +214,62 @@ export default function AdminDashboard() {
   const totalPayroll = payrollRows.reduce((sum, x) => sum + x.salary, 0)
 
   // Xử lý Hồ sơ nhân sự
-  const openEmployee = (employee = null) => {
-    setEmployeeForm(employee ? { ...emptyEmployee, ...employee } : { ...emptyEmployee })
+  const openEmployee = (employee = null, employeeType = 'STAFF') => {
+    setEmployeeForm(employee ? { ...emptyEmployee, ...employee } : { ...emptyEmployee, employeeType })
     setEmployeeModal(true)
   }
 
   const saveEmployeeForm = async (e) => {
     e.preventDefault()
     const isPT = employeeForm.employeeType === 'PT'
-    const payload = {
-      name: employeeForm.name,
-      email: employeeForm.email,
-      phone: employeeForm.phone,
-      employeeType: employeeForm.employeeType,
-      employmentType: isPT ? 'TRAINER' : (employeeForm.employmentType || 'FULL_TIME'),
-      position: employeeForm.position || (isPT ? 'Personal Trainer' : 'Nhân viên vận hành'),
-      baseSalary: Number(employeeForm.baseSalary) || 0,
-      hourlyRate: Number(employeeForm.hourlyRate) || 0,
-      showRate: Number(employeeForm.showRate) || 0,
-      status: employeeForm.status || 'ACTIVE',
-    }
+    const accountId = employeeForm.accountId || Number(String(employeeForm.id).replace(/\D/g, ''))
 
     try {
-      const accountId = employeeForm.accountId || Number(String(employeeForm.id).replace(/\D/g, ''))
       if (accountId) {
+        // Cập nhật nhân viên đã có
+        const payload = {
+          accountId,
+          name: employeeForm.name,
+          email: employeeForm.email,
+          phone: employeeForm.phone,
+          employeeType: employeeForm.employeeType,
+          employmentType: isPT ? 'TRAINER' : (employeeForm.employmentType || 'FULL_TIME'),
+          position: employeeForm.position || (isPT ? 'Personal Trainer' : 'Nhân viên vận hành'),
+          baseSalary: Number(employeeForm.baseSalary) || 0,
+          hourlyRate: Number(employeeForm.hourlyRate) || 0,
+          showRate: Number(employeeForm.showRate) || 0,
+          status: employeeForm.status || 'ACTIVE',
+        }
         await api.updateAdminEmployee(accountId, payload)
+        notify(`Đã cập nhật hồ sơ ${employeeForm.name} và cấu hình lương trên máy chủ.`)
+      } else if (isPT) {
+        // Tạo mới tài khoản và hồ sơ PT
+        if (!employeeForm.password || employeeForm.password.length < 8) {
+          notify('Vui lòng nhập mật khẩu tối thiểu 8 ký tự cho HLV mới.')
+          return
+        }
+        const specs = (employeeForm.specialties || 'Gym, Thể hình, Giảm cân')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+        const ptPayload = {
+          name: employeeForm.name.trim(),
+          email: employeeForm.email.trim(),
+          phone: employeeForm.phone.trim(),
+          password: employeeForm.password,
+          specialties: specs.length ? specs : ['Gym', 'Fitness'],
+          gender: employeeForm.gender || 'MALE',
+          price: Number(employeeForm.price) || 250000,
+          experienceYears: Number(employeeForm.experienceYears) || 2,
+          baseSalary: Number(employeeForm.baseSalary) || 5000000,
+          showRate: Number(employeeForm.showRate) || 180000,
+        }
+        await api.createAdminPt(ptPayload)
+        notify(`Đã tạo thành công tài khoản HLV ${employeeForm.name}! HLV có thể đăng nhập ngay với email và mật khẩu vừa tạo.`)
       } else {
-        await api.saveAdminEmployee(payload)
+        notify('Hãy tạo tài khoản Staff trong tab “Tài khoản Staff” trước. Muốn tạo PT mới, chọn “Huấn luyện viên PT” hoặc dùng nút “Tạo tài khoản PT”.')
+        return
       }
-      notify('Đã lưu hồ sơ nhân viên và cấu hình lương lên máy chủ.')
       setEmployeeModal(false)
       const updated = await api.adminEmployees()
       if (Array.isArray(updated)) setEmployees(updated)
@@ -264,6 +296,18 @@ export default function AdminDashboard() {
       if (Array.isArray(updated)) setEmployees(updated)
     } catch (err) {
       notify(err.message || 'Không thể cập nhật trạng thái nhân sự.')
+    }
+  }
+
+  const reviewPt = async (pt, approved) => {
+    try {
+      const result = await api.reviewPtRegistration(pt.accountId, approved)
+      notify(result.message || (approved ? 'Đã duyệt hồ sơ PT.' : 'Đã từ chối hồ sơ PT.'))
+      const [pending, updated] = await Promise.all([api.pendingPtRegistrations(), api.adminEmployees()])
+      if (Array.isArray(pending)) setPendingPts(pending)
+      if (Array.isArray(updated)) setEmployees(updated)
+    } catch (err) {
+      notify(err.message || 'Không thể xử lý hồ sơ PT.')
     }
   }
 
@@ -507,6 +551,7 @@ export default function AdminDashboard() {
         {[
           ['overview', 'Tổng quan'],
           ['employees', 'Danh sách nhân viên'],
+          ['pt-review', `PT chờ duyệt${pendingPts.length ? ` (${pendingPts.length})` : ''}`],
           ['payroll', 'Lương & chấm công'],
           ['accounts', 'Tài khoản Staff'],
           ['plans', 'Gói Membership'],
@@ -524,6 +569,35 @@ export default function AdminDashboard() {
           </button>
         ))}
       </nav>
+
+      {tab === 'pt-review' && (
+        <section className="space-y-4">
+          <div>
+            <h3 className="text-xl font-bold text-white">Hồ sơ PT chờ duyệt</h3>
+            <p className="mt-1 text-sm text-slate-400">Tài khoản chỉ được kích hoạt sau khi Admin duyệt.</p>
+          </div>
+          {pendingPts.length === 0 ? (
+            <article className={panel}><p className="text-sm text-slate-400">Hiện không có hồ sơ PT nào đang chờ duyệt.</p></article>
+          ) : pendingPts.map((pt) => (
+            <article key={pt.accountId} className={`${panel} flex flex-col gap-4 md:flex-row md:items-start md:justify-between`}>
+              <div className="min-w-0 space-y-2">
+                <div>
+                  <h4 className="text-lg font-bold text-white">{pt.fullName}</h4>
+                  <p className="text-sm text-slate-400">{pt.email} · {pt.phone}</p>
+                </div>
+                <p className="text-sm text-slate-300"><span className="text-slate-500">Chuyên môn:</span> {(pt.specialties || []).join(', ') || 'Chưa cung cấp'}</p>
+                <p className="text-sm text-slate-300"><span className="text-slate-500">Kinh nghiệm:</span> {pt.experienceYears || 0} năm · {pt.gender === 'MALE' ? 'Nam' : pt.gender === 'FEMALE' ? 'Nữ' : 'Khác'}</p>
+                {pt.bio && <p className="max-w-3xl whitespace-pre-wrap text-sm text-slate-400">{pt.bio}</p>}
+                {pt.submittedAt && <p className="text-xs text-slate-500">Gửi lúc: {new Date(pt.submittedAt).toLocaleString('vi-VN')}</p>}
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <button className={primary} onClick={() => reviewPt(pt, true)}>Duyệt hồ sơ</button>
+                <button className={secondary} onClick={() => reviewPt(pt, false)}>Từ chối</button>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
 
       {/* TAB TỔNG QUAN */}
       {tab === 'overview' && (
@@ -625,9 +699,14 @@ export default function AdminDashboard() {
               <h3 className="text-xl font-bold text-white">Toàn bộ danh sách nhân viên</h3>
               <p className="mt-1 text-sm text-slate-400">Quản lý hồ sơ, nhóm nhân sự và đơn giá lương áp dụng.</p>
             </div>
-            <button className={primary} onClick={() => openEmployee()}>
-              ＋ Thêm nhân viên
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button className={secondary} onClick={() => openEmployee(null, 'STAFF')}>
+                ＋ Thêm nhân viên
+              </button>
+              <button className={primary} onClick={() => openEmployee(null, 'PT')}>
+                ＋ Tạo tài khoản PT
+              </button>
+            </div>
           </div>
           <div className="grid gap-3 p-5 md:grid-cols-[1fr_210px_180px]">
             <input
@@ -1098,7 +1177,7 @@ export default function AdminDashboard() {
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
                 <h3 className="text-xl font-bold text-white">
-                  {employeeForm.id ? 'Chỉnh sửa hồ sơ nhân sự' : 'Thêm nhân viên mới'}
+                  {employeeForm.id ? 'Chỉnh sửa hồ sơ nhân sự' : employeeForm.employeeType === 'PT' ? 'Thêm mới Huấn luyện viên (PT)' : 'Thêm nhân viên mới'}
                 </h3>
                 <p className="mt-1 text-sm text-slate-400">
                   Cập nhật thông tin hợp đồng và mức lương / đơn giá làm việc.
@@ -1167,11 +1246,54 @@ export default function AdminDashboard() {
                   onChange={(e) => setEmployeeForm({ ...employeeForm, position: e.target.value })}
                 />
               </label>
+              {!employeeForm.id && employeeForm.employeeType === 'PT' && (
+                <label className="text-sm font-semibold text-slate-300 sm:col-span-2">
+                  Mật khẩu đăng nhập ban đầu (tối thiểu 8 ký tự)
+                  <input
+                    required
+                    type="password"
+                    minLength={8}
+                    className={`${input} mt-1`}
+                    placeholder="Nhập mật khẩu cho HLV đăng nhập..."
+                    value={employeeForm.password || ''}
+                    onChange={(e) => setEmployeeForm({ ...employeeForm, password: e.target.value })}
+                  />
+                </label>
+              )}
             </div>
             {employeeForm.employeeType === 'PT' ? (
-              <div className="mt-5 space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-                <h4 className="font-bold text-emerald-400">Cơ chế lương huấn luyện viên PT</h4>
+              <div className="mt-5 space-y-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+                <h4 className="font-bold text-emerald-400">Thông tin chuyên môn & Cơ chế lương PT</h4>
                 <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-slate-300 sm:col-span-2">
+                    Chuyên môn / Bộ môn huấn luyện (ngăn cách bởi dấu phẩy)
+                    <input
+                      className={`${input} mt-1`}
+                      placeholder="Gym, Tăng cơ, Giảm mỡ, Phục hồi..."
+                      value={employeeForm.specialties || ''}
+                      onChange={(e) => setEmployeeForm({ ...employeeForm, specialties: e.target.value })}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-300">
+                    Giá dịch vụ / buổi tập cho hội viên (VND)
+                    <input
+                      type="number"
+                      step="10000"
+                      className={`${input} mt-1`}
+                      value={employeeForm.price || 250000}
+                      onChange={(e) => setEmployeeForm({ ...employeeForm, price: Number(e.target.value) })}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-300">
+                    Số năm kinh nghiệm
+                    <input
+                      type="number"
+                      min="0"
+                      className={`${input} mt-1`}
+                      value={employeeForm.experienceYears || 2}
+                      onChange={(e) => setEmployeeForm({ ...employeeForm, experienceYears: Number(e.target.value) })}
+                    />
+                  </label>
                   <label className="text-xs font-semibold text-slate-300">
                     Lương cơ bản / tháng
                     <input

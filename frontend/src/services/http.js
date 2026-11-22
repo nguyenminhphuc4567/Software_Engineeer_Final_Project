@@ -90,6 +90,7 @@ async function request(method, path, { body, query, auth = true, signal } = {}) 
  
 export const api = {
   register: (b) => request('POST', '/api/auth/register', { body: b, auth: false }),
+  registerPt: (b) => request('POST', '/api/auth/register/pt', { body: b, auth: false }),
   login: (b) => request('POST', '/api/auth/login', { body: b, auth: false }),
   me: () => request('GET', '/api/me'),
   updateProfile: (b) => request('PUT', '/api/me/profile', { body: b }),
@@ -101,6 +102,8 @@ export const api = {
   ptSchedules: (ptId, from, to, signal) => request('GET', `/api/pts/${ptId}/schedules`, { query: { from, to }, signal }),
   ptSchedule: (from, to) => request('GET', '/api/pt/schedules', { query: { from, to } }),
   updatePtSchedule: (slots, from, to) => request('PUT', '/api/pt/schedules', { query: { from, to }, body: { slots } }),
+  ptPrice: () => request('GET', '/api/pt/profile/price'),
+  updatePtPrice: (price) => request('PUT', '/api/pt/profile/price', { body: { price } }),
   bookings: () => request('GET', '/api/bookings'),
   ptBookings: () => request('GET', '/api/bookings/pt'),
   createBooking: (body) => request('POST', '/api/bookings', { body }),
@@ -111,6 +114,9 @@ export const api = {
   staffBookings: () => request('GET', '/api/staff/bookings'),
   cancelStaffBooking: (bookingId, reason) => request('PUT', `/api/staff/bookings/${bookingId}/cancel`, { body: { reason } }),
   updateAdminPtStatus: (ptId, active) => request('PUT', `/api/admin/pts/${ptId}/status`, { body: { active } }),
+  pendingPtRegistrations: () => request('GET', '/api/admin/pts/pending'),
+  reviewPtRegistration: (ptId, approved) => request('PUT', `/api/admin/pts/${ptId}/review`, { body: { approved } }),
+  createAdminPt: (body) => request('POST', '/api/admin/pts', { body }),
   // --- API MỚI CHO STAFF / ADMIN DASHBOARD ---
   adminPlans: () => request('GET', '/api/admin/plans'),
   createAdminPlan: (body) => request('POST', '/api/admin/plans', { body }),

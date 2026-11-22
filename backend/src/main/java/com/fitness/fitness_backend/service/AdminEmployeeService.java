@@ -3,6 +3,7 @@ package com.fitness.fitness_backend.service;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,7 @@ import com.fitness.fitness_backend.dto.response.EmployeeResponse;
 import com.fitness.fitness_backend.dto.response.PayrollResponse;
 import com.fitness.fitness_backend.entity.EmployeeProfile;
 import com.fitness.fitness_backend.entity.PayrollRecord;
+import com.fitness.fitness_backend.exception.ApiException;
 import com.fitness.fitness_backend.repository.EmployeeProfileRepository;
 import com.fitness.fitness_backend.repository.PayrollRecordRepository;
 
@@ -63,7 +65,24 @@ public class AdminEmployeeService {
 
 	@Transactional
 	public EmployeeResponse saveEmployee(SaveEmployeeRequest req) {
+		if (req == null || req.accountId() == null) {
+			throw ApiException.badRequest("Cần tạo tài khoản nhân viên trước khi lưu hồ sơ.",
+					Map.of("accountId", "Hãy tạo tài khoản Staff hoặc PT trước."));
+		}
 		Long accountId = req.accountId();
+				if (accountId != null) {
+			if (req.name() != null && !req.name().isBlank()) {
+				jdbc.update("UPDATE pt_profile SET full_name = :name WHERE account_id = :id",
+						new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("name", req.name().trim()).addValue("id", accountId));
+				jdbc.update("UPDATE staff_profile SET full_name = :name WHERE account_id = :id",
+						new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("name", req.name().trim()).addValue("id", accountId));
+			}
+			if (req.phone() != null && !req.phone().isBlank()) {
+				jdbc.update("UPDATE account SET phone = :phone WHERE id = :id",
+						new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("phone", req.phone().trim()).addValue("id", accountId));
+			}
+		}
+
 		EmployeeProfile ep = employeeRepository.findByAccountId(accountId)
 				.orElseGet(() -> EmployeeProfile.builder().accountId(accountId).employeeType(req.employeeType()).build());
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useMembership } from '../../context/MembershipContext'
 import { api } from '../../services/http'
+import PtImage from '../../components/PtImage'
 import DatePickerPopup from '../../components/DatePickerPopup'
 import { toDateStr, fmtDate } from '../../utils/datetime'
 
@@ -208,7 +209,7 @@ export default function ThreeStepBooking() {
                     : 'border-slate-800 bg-slate-900 hover:border-slate-700'
                 }`}
               >
-                <img src={pt.avatar} alt={pt.name} className="w-14 h-14 rounded-xl object-cover" />
+                <PtImage src={pt.avatar} alt={pt.name} className="w-14 h-14 rounded-xl object-cover" />
                 <div className="flex-1">
                   <h4 className="font-bold text-white">{pt.name}</h4>
                   <div className="text-xs text-slate-400">
@@ -229,7 +230,7 @@ export default function ThreeStepBooking() {
       {step === 2 && (
         <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
           <div className="mb-5 flex items-center gap-3">
-            <img src={currentPt.avatar} alt="" className="h-12 w-12 rounded-xl object-cover" />
+            <PtImage src={currentPt.avatar} alt="" className="h-12 w-12 rounded-xl object-cover" />
             <div>
               <h3 className="text-base font-bold text-white">Bước 2: Chọn ngày và khung giờ</h3>
               <p className="text-xs text-slate-400">Huấn luyện viên {currentPt.name}</p>

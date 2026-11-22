@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import '../../styles/fithub-improvements.css'
 import { api } from '../../services/http'
+import PtImage from '../../components/PtImage'
 import { addDays, toDateStr, fmtDate } from '../../utils/datetime'
 
 const mapPt = (pt) => ({ ...pt, name: pt.fullName, experience: pt.experienceYears })
@@ -42,7 +43,7 @@ export default function PTDetail() {
     <div className="pt-profile-shell">
       <Link to="/pts" className="pt-back-link"><span aria-hidden="true">←</span> Tất cả huấn luyện viên</Link>
       <section className="pt-profile-hero">
-        <div className="pt-profile-photo"><img src={pt.avatar} alt={pt.name} /><span>PERSONAL TRAINER</span></div>
+        <div className="pt-profile-photo"><PtImage src={pt.avatar} alt={pt.name} /><span>PERSONAL TRAINER</span></div>
         <div className="pt-profile-intro"><div className="pt-profile-rating">★ {pt.rating} <span>({pt.reviewsCount} đánh giá)</span></div><h1>{pt.name}</h1><p>{pt.bio}</p><div className="pt-profile-tags">{pt.specialties.map((tag) => <span key={tag}>{tag}</span>)}</div><div className="pt-profile-facts"><div><strong>{pt.experience} năm</strong><span>Kinh nghiệm</span></div><div><strong>{pt.reviewsCount}+</strong><span>Học viên đánh giá</span></div><div><strong>{Number(pt.price).toLocaleString('vi-VN')} ₫</strong><span>Chi phí mỗi buổi</span></div></div><button className="fb-button fb-button--primary pt-profile-cta" onClick={selectTrainer}>Đặt lịch với HLV này <span aria-hidden="true">→</span></button></div>
       </section>
       <section className="pt-profile-content">

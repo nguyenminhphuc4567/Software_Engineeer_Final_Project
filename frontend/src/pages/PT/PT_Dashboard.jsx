@@ -1,17 +1,59 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../../styles/fithub-improvements.css'
-import { useAppData, CURRENT_PT_ID } from '../../context/AppDataContext'
-import { mockPTs } from '../../data/mockPTs'
 import ProfileAvatar from '../../components/ProfileAvatar'
 import { fmtDate, toDateStr, addDays } from '../../utils/datetime'
+import { useAuth } from '../../context/AuthContext'
+import { api } from '../../services/http'
 
 const UPCOMING = ['PENDING', 'CONFIRMED']
 
 export default function PTDashboard() {
-  const { bookings } = useAppData()
+  const { user } = useAuth()
+  const [bookings, setBookings] = useState([])
+  const [price, setPrice] = useState('')
+  const [priceDraft, setPriceDraft] = useState('')
+  const [savingPrice, setSavingPrice] = useState(false)
+  const [priceMessage, setPriceMessage] = useState('')
+  useEffect(() => {
+    let active = true
+    api.ptBookings().then((rows) => { if (active) setBookings(rows || []) }).catch(() => {})
+    return () => { active = false }
+  }, [user?.id])
+  useEffect(() => {
+    let active = true
+    api.ptPrice().then(({ price: value }) => {
+      if (!active) return
+      const amount = Number(value ?? 0)
+      setPrice(String(amount))
+      setPriceDraft(String(amount))
+    }).catch(() => { if (active) setPriceMessage('Không tải được giá hiện tại.') })
+    return () => { active = false }
+  }, [user?.id])
+  const handlePriceSubmit = async (event) => {
+    event.preventDefault()
+    const amount = Number(priceDraft)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setPriceMessage('Nhập mức giá lớn hơn 0.')
+      return
+    }
+    setSavingPrice(true)
+    setPriceMessage('')
+    try {
+      const result = await api.updatePtPrice(amount)
+      const saved = Number(result.price)
+      setPrice(String(saved))
+      setPriceDraft(String(saved))
+      setPriceMessage('Đã cập nhật giá mỗi buổi.')
+    } catch (error) {
+      setPriceMessage(error?.message || 'Không thể cập nhật giá. Vui lòng thử lại.')
+    } finally {
+      setSavingPrice(false)
+    }
+  }
   const today = toDateStr(new Date())
-  const trainerName = mockPTs.find((pt) => pt.id === CURRENT_PT_ID)?.name || 'Huấn luyện viên'
-  const mine = bookings.filter((booking) => booking.ptId === CURRENT_PT_ID)
+  const trainerName = user?.fullName || user?.email || 'Huấn luyện viên'
+  const mine = bookings
   const pending = mine.filter((booking) => booking.status === 'PENDING').length
   const upcoming = mine.filter((booking) => UPCOMING.includes(booking.status) && booking.date >= today)
     .sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`))
@@ -24,7 +66,16 @@ export default function PTDashboard() {
 
   return <main className="fb-page pt-dashboard">
     <div className="fb-shell">
-      <header className="fb-page-header"><div><p className="fb-eyebrow">FITHUB CENTER <span>•</span> TRAINER SPACE</p><h1>Chào buổi tập, {trainerName.split(' ').pop()}</h1><p className="fb-subtitle">Tổng quan lịch huấn luyện và các yêu cầu cần bạn xác nhận.</p></div><div className="pt-dashboard-header-actions"><ProfileAvatar role="PT" name={trainerName} fallbackSrc={mockPTs.find((pt) => pt.id === CURRENT_PT_ID)?.avatar} size={44} /><Link className="fb-button fb-button--primary" to="/pt/schedule">Quản lý lịch làm việc <span aria-hidden="true">→</span></Link></div></header>
+      <header className="fb-page-header"><div><p className="fb-eyebrow">FITHUB CENTER <span>•</span> TRAINER SPACE</p><h1>Chào buổi tập, {trainerName.split(' ').pop()}</h1><p className="fb-subtitle">Tổng quan lịch huấn luyện và các yêu cầu cần bạn xác nhận.</p></div><div className="pt-dashboard-header-actions"><ProfileAvatar role="PT" name={trainerName} fallbackSrc={user?.avatar || undefined} size={44} /><Link className="fb-button fb-button--primary" to="/pt/schedule">Quản lý lịch làm việc <span aria-hidden="true">→</span></Link></div></header>
+      <section className="fb-panel pt-price-panel">
+        <div><p className="fb-eyebrow">GIÁ HUẤN LUYỆN</p><h2>Giá mỗi buổi tập</h2><p className="pt-metric-caption">Giá này sẽ hiển thị ở phần khám phá và đặt lịch của hội viên.</p>{price !== '' && <strong className="pt-current-price">Hiện tại: {Number(price).toLocaleString('vi-VN')} ₫ / buổi</strong>}</div>
+        <form className="pt-price-form" onSubmit={handlePriceSubmit}>
+          <label htmlFor="pt-session-price">Giá tiền (₫)</label>
+          <input id="pt-session-price" type="number" min="1" step="1000" required value={priceDraft} onChange={(event) => setPriceDraft(event.target.value)} />
+          <button className="fb-button fb-button--primary" type="submit" disabled={savingPrice}>{savingPrice ? 'Đang lưu…' : 'Cập nhật giá'}</button>
+          {priceMessage && <p className="pt-price-message" role="status">{priceMessage}</p>}
+        </form>
+      </section>
       <section className="pt-metric-grid" aria-label="Thống kê huấn luyện viên">
         <article className="fb-panel pt-metric-card"><span className="pt-metric-icon">◷</span><p>Yêu cầu chờ xác nhận</p><strong>{pending}</strong><Link to="/pt/bookings">Xem yêu cầu <span aria-hidden="true">↗</span></Link></article>
         <article className="fb-panel pt-metric-card"><span className="pt-metric-icon pt-metric-icon--blue">▣</span><p>Buổi sắp tới</p><strong>{upcoming.length}</strong><span className="pt-metric-caption">Lịch đã xác nhận và đang chờ</span></article>
