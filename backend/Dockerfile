@@ -5,7 +5,7 @@ COPY backend/pom.xml ./pom.xml
 COPY backend/src ./src
 COPY backend/db ./db
 COPY backend/maven-settings.xml ./maven-settings.xml
-RUN mvn -B -DskipTests package
+RUN mvn -s ./maven-settings.xml -B -DskipTests package
 
 FROM eclipse-temurin:17-jre
 
