@@ -23,9 +23,9 @@ import MemberFeedback from './pages/member/MemberFeedback'
 import PTFeedback from './pages/PT/PTFeedback'
 
 // PT
-import PTBookings from './pages/pt/PT_Bookings'
-import PTSchedule from './pages/pt/PT_Schedule'
-import PTDashboard from './pages/pt/PT_Dashboard'
+import PTBookings from './pages/PT/PT_Bookings'
+import PTSchedule from './pages/PT/PT_Schedule'
+import PTDashboard from './pages/PT/PT_Dashboard'
 // Admin, Staff
 import AdminDashboard from './pages/admin/AdminDashboard'
 import StaffDashboard from './pages/staff/StaffDashboard'
