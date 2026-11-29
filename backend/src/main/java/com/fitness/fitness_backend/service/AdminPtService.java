@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Arrays;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -15,8 +14,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.fitness.fitness_backend.dto.request.CreatePtRequest;
 import com.fitness.fitness_backend.dto.response.CreatePtResponse;
-import com.fitness.fitness_backend.dto.response.PendingPtResponse;
-import com.fitness.fitness_backend.dto.response.PtReviewResponse;
 import com.fitness.fitness_backend.dto.response.PtStatusResponse;
 import com.fitness.fitness_backend.entity.AuditAction;
 import com.fitness.fitness_backend.entity.EmployeeProfile;
@@ -152,48 +149,6 @@ public class AdminPtService {
 				baseSalary,
 				showRate
 		);
-	}
-
-	@Transactional(readOnly = true)
-	public List<PendingPtResponse> pendingRegistrations() {
-		return jdbc.getJdbcTemplate().query("""
-				SELECT a.id, p.full_name, a.email, a.phone, p.specialties, p.bio, p.gender,
-				       p.experience_years, a.created_at
-				  FROM account a JOIN pt_profile p ON p.account_id = a.id
-				 WHERE a.role = 'PT' AND a.status = 'PENDING_VERIFICATION'
-				 ORDER BY a.created_at ASC
-				""", (rs, rowNum) -> {
-			java.sql.Array sqlArray = rs.getArray("specialties");
-			List<String> specialties = sqlArray == null ? List.of()
-					: Arrays.stream((Object[]) sqlArray.getArray()).map(Object::toString).toList();
-			return new PendingPtResponse(rs.getLong("id"), rs.getString("full_name"), rs.getString("email"),
-					rs.getString("phone"), specialties, rs.getString("bio"), rs.getString("gender"),
-					rs.getInt("experience_years"), rs.getObject("created_at", java.time.OffsetDateTime.class));
-		});
-	}
-
-	@Transactional
-	public PtReviewResponse reviewRegistration(Long accountId, boolean approved) {
-		User account = userRepository.findById(accountId)
-				.filter(user -> "PT".equals(user.getRole()))
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ PT."));
-		if (!"PENDING_VERIFICATION".equals(account.getStatus())) {
-			throw ApiException.badRequest("Hồ sơ này đã được xử lý.", Map.of());
-		}
-		String nextStatus = approved ? "ACTIVE" : "LOCKED";
-		account.setStatus(nextStatus);
-		userRepository.save(account);
-		jdbc.update("UPDATE pt_profile SET is_active = :active WHERE account_id = :id",
-				new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
-						.addValue("active", approved).addValue("id", accountId));
-		jdbc.update("UPDATE employee_profile SET status = :status WHERE account_id = :id",
-				new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
-						.addValue("status", nextStatus).addValue("id", accountId));
-		String review = approved ? "APPROVED" : "REJECTED";
-		auditService.logChange(ENTITY_NAME, accountId, AuditAction.UPDATE,
-				Map.of("status", "PENDING_VERIFICATION"), Map.of("status", nextStatus, "review", review));
-		return new PtReviewResponse(accountId, nextStatus,
-				approved ? "Đã duyệt hồ sơ PT. Tài khoản có thể đăng nhập." : "Đã từ chối hồ sơ PT.");
 	}
 
 	private Map<String, Object> snapshot(boolean active) {

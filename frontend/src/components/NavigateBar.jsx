@@ -9,7 +9,7 @@ import ClayNavIcon from './ClayNavIcon'
 function NavigateBar() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { membership, resetDemo } = useAppData()
+  const { membership } = useAppData()
   const { user, logout } = useAuth()
 
   const role = user?.role || 'MEMBER' // role lấy từ phiên đã xác thực với server
@@ -52,10 +52,6 @@ function NavigateBar() {
     // FR-03: hủy phiên làm việc ngay (xóa token, role và danh tính)
     logout()
     navigate('/login', { replace: true })
-  }
-
-  const handleReset = () => {
-    if (window.confirm('Đưa toàn bộ dữ liệu demo (booking, lượt PT, lịch PT) về ban đầu?')) resetDemo()
   }
 
   return (
@@ -104,9 +100,6 @@ function NavigateBar() {
             PT: <strong>{membership.remainingSessions}</strong> buổi còn lại
           </span>
         )}
-        <button onClick={handleReset} className="btn-logout nav-reset" title="Đưa dữ liệu demo về ban đầu">
-          Reset dữ liệu demo
-        </button>
         <button onClick={handleLogout} className="btn-logout" title="Đăng xuất">
           <span aria-hidden="true">↪</span> Đăng xuất
         </button>

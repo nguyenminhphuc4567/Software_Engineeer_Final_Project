@@ -7,7 +7,6 @@ const TABS = [
   ['overview', 'Tổng quan'],
   ['members', 'Hội viên'],
   ['pts', 'Huấn luyện viên'],
-  ['plans', 'Membership'],
   ['bookings', 'Booking'],
   ['payments', 'Thu phí & Hóa đơn'],
   ['feedback', 'Phản ánh dịch vụ'],
@@ -53,7 +52,6 @@ export default function StaffDashboard() {
   // --- DỮ LIỆU ĐỒNG BỘ 100% TỪ API BACKEND (KHÔNG FALLBACK SANG MOCK DATA) ---
   const [dbMembers, setDbMembers] = useState([])
   const [dbPTs, setDbPTs] = useState([])
-  const [dbPlans, setDbPlans] = useState([])
   const [dbBookings, setDbBookings] = useState([])
   const [permissions, setPermissions] = useState([])
   const [isLoadingApi, setIsLoadingApi] = useState(true)
@@ -65,7 +63,6 @@ export default function StaffDashboard() {
         api.staffMembers(),
         api.staffPts(),
         api.staffBookings(),
-        api.adminPlans().catch(() => api.plans()),
         api.staffPermissions().catch(() => null),
       ])
       if (results[0].status === 'fulfilled' && Array.isArray(results[0].value)) {
@@ -84,12 +81,7 @@ export default function StaffDashboard() {
         setDbBookings([])
       }
       if (results[3].status === 'fulfilled' && Array.isArray(results[3].value)) {
-        setDbPlans(results[3].value)
-      } else {
-        setDbPlans([])
-      }
-      if (results[4].status === 'fulfilled' && Array.isArray(results[4].value)) {
-        setPermissions(results[4].value)
+        setPermissions(results[3].value)
       }
       // Nạp luồng phản ánh từ Hội viên và PT
       try {
@@ -123,7 +115,7 @@ export default function StaffDashboard() {
     return TABS.filter(([key]) => {
       if (key === 'overview') return true
       if (key === 'feedback') return true
-      if (key === 'payments') return user?.role === 'ADMIN' || staffPerms.includes('plans') || staffPerms.includes('payments')
+      if (key === 'payments') return true
       if (user?.role === 'ADMIN') return true
       return staffPerms.includes(key)
     })
@@ -206,26 +198,12 @@ export default function StaffDashboard() {
     window.setTimeout(() => setNotice(null), isError ? 4500 : 2800)
   }
 
-  const [memberModal, setMemberModal] = useState(false)
-  const [memberForm, setMemberForm] = useState({ name: '', email: '', phone: '' })
-  const [planModal, setPlanModal] = useState(false)
-  const [planForm, setPlanForm] = useState({
-    id: '',
-    name: '',
-    price: 0,
-    durationDays: 30,
-    ptSessions: 0,
-    description: '',
-    status: 'ACTIVE',
-  })
-
   const handleLogout = () => {
     logout()
     window.location.assign('/login')
   }
 
   const activeMembersCount = dbMembers.filter((m) => m.status === 'ACTIVE').length
-  const pendingPTCount = dbPTs.filter((pt) => pt.status === 'PENDING').length
   const pendingBookingsCount = dbBookings.filter((b) => b.status === 'PENDING').length
 
   const filteredMembers = useMemo(
@@ -243,15 +221,6 @@ export default function StaffDashboard() {
       ),
     [dbPTs, search],
   )
-
-  const filteredPlans = useMemo(
-    () =>
-      dbPlans.filter((p) =>
-        `${p.name || ''} ${p.description || ''}`.toLowerCase().includes(search.toLowerCase()),
-      ),
-    [dbPlans, search],
-  )
-
   const filteredBookings = useMemo(
     () =>
       dbBookings
@@ -264,16 +233,6 @@ export default function StaffDashboard() {
   )
 
   // --- CÁC THAO TÁC GHI DỮ LIỆU: BẢO LƯU LỖI SERVER, TUYỆT ĐỐI KHÔNG GHI ÂM THẦM VÀO LOCALSTORAGE ---
-  const handleToggleMemberStatus = async (m) => {
-    const nextStatus = m.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE'
-    try {
-      await api.updateStaffMemberStatus(Number(m.id), nextStatus)
-      setDbMembers((prev) => prev.map((item) => (item.id === m.id ? { ...item, status: nextStatus } : item)))
-      notify(nextStatus === 'LOCKED' ? 'Đã khóa hội viên trên máy chủ thành công.' : 'Đã mở khóa hội viên trên máy chủ thành công.')
-    } catch (err) {
-      notify('Lỗi máy chủ: ' + (err.message || 'Không thể cập nhật trạng thái hội viên.'), true)
-    }
-  }
 
   const handleEditMember = async (m) => {
     const currentName = m.name || m.fullName || ''
@@ -305,19 +264,6 @@ export default function StaffDashboard() {
       notify('Lỗi cập nhật PT: ' + (err.message || 'Không thể cập nhật trạng thái PT trên máy chủ.'), true)
     }
   }
-
-  const handleTogglePlanStatus = async (p) => {
-    const nextActive = p.status !== 'ACTIVE' && p.isActive !== true
-    const nextStatus = nextActive ? 'ACTIVE' : 'INACTIVE'
-    try {
-      await api.updateAdminPlanStatus(Number(p.id), nextActive)
-      setDbPlans((prev) => prev.map((item) => (item.id === p.id ? { ...item, status: nextStatus, isActive: nextActive } : item)))
-      notify(nextActive ? 'Đã kích hoạt gói trên máy chủ.' : 'Đã ngừng áp dụng gói trên máy chủ.')
-    } catch (err) {
-      notify('Lỗi đổi trạng thái gói: ' + (err.message || 'Thao tác chưa được lưu trên máy chủ.'), true)
-    }
-  }
-
   const cancelBookingAsStaff = async (booking, reason) => {
     try {
       await api.cancelStaffBooking(Number(booking.id), reason)
@@ -329,55 +275,6 @@ export default function StaffDashboard() {
       notify('Lỗi hủy booking: ' + (error.message || 'Không thể hủy booking trên máy chủ.'), true)
     }
   }
-
-  const submitMember = async (e) => {
-    e.preventDefault()
-    if (!memberForm.name.trim() || !memberForm.email.trim()) {
-      return notify('Vui lòng nhập họ tên và email.', true)
-    }
-    try {
-      const created = await api.createStaffMember({
-        name: memberForm.name.trim(),
-        email: memberForm.email.trim(),
-        phone: memberForm.phone.trim(),
-      })
-      setDbMembers((prev) => [created, ...prev])
-      notify('Đã thêm hội viên mới trên máy chủ thành công.')
-      setMemberForm({ name: '', email: '', phone: '' })
-      setMemberModal(false)
-    } catch (err) {
-      notify('Lỗi thêm hội viên: ' + (err.message || 'Thao tác chưa được lưu trên máy chủ.'), true)
-    }
-  }
-
-  const submitPlan = async (e) => {
-    e.preventDefault()
-    try {
-      const payload = {
-        name: planForm.name,
-        price: Number(planForm.price),
-        durationDays: Number(planForm.durationDays),
-        ptSessions: Number(planForm.ptSessions || 0),
-        benefits: planForm.description ? [planForm.description] : [],
-        terms: 'Quy định tiêu chuẩn FitHub',
-        featured: false,
-        isActive: planForm.status === 'ACTIVE',
-      }
-      if (planForm.id && /^\d+$/.test(String(planForm.id))) {
-        const updated = await api.updateAdminPlan(Number(planForm.id), payload)
-        setDbPlans((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
-        notify('Đã cập nhật gói Membership trên máy chủ thành công.')
-      } else {
-        const created = await api.createAdminPlan(payload)
-        setDbPlans((prev) => [created, ...prev])
-        notify('Đã tạo mới gói Membership trên máy chủ thành công.')
-      }
-      setPlanModal(false)
-    } catch (err) {
-      notify('Lỗi lưu gói Membership: ' + (err.message || 'Thao tác chưa được lưu trên máy chủ.'), true)
-    }
-  }
-
     const selectThread = async (thread) => {
     setActiveThread(thread)
     setIsLoadingMessages(true)
@@ -502,11 +399,10 @@ export default function StaffDashboard() {
         {/* TAB 1: TỔNG QUAN */}
         {tab === 'overview' && (
           <>
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <section className="grid gap-4 sm:grid-cols-3">
               {[
                 ['Tổng hội viên', dbMembers.length, 'Tài khoản máy chủ', 'emerald'],
                 ['Hội viên hoạt động', activeMembersCount, 'Có thể sử dụng dịch vụ', 'emerald'],
-                ['PT chờ duyệt', pendingPTCount, 'Hồ sơ cần xử lý', 'amber'],
                 ['Booking chờ xử lý', pendingBookingsCount, 'Yêu cầu đặt lịch mới', 'sky'],
               ].map(([label, value, hint, tone]) => (
                 <article className={panel} key={label}>
@@ -628,30 +524,6 @@ export default function StaffDashboard() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
-                {tab === 'members' && (
-                  <button className={primary} onClick={() => setMemberModal(true)}>
-                    + Thêm hội viên
-                  </button>
-                )}
-                {tab === 'plans' && (
-                  <button
-                    className={primary}
-                    onClick={() => {
-                      setPlanForm({
-                        id: '',
-                        name: '',
-                        price: 0,
-                        durationDays: 30,
-                        ptSessions: 0,
-                        description: '',
-                        status: 'ACTIVE',
-                      })
-                      setPlanModal(true)
-                    }}
-                  >
-                    + Thêm gói
-                  </button>
-                )}
                 {tab === 'bookings' && canExportReports && (
                   <button className={secondary} onClick={exportBookings}>
                     ↓ Xuất CSV / Excel
@@ -671,7 +543,6 @@ export default function StaffDashboard() {
                       <th>Điện thoại</th>
                       <th>Ngày tham gia</th>
                       <th>Trạng thái</th>
-                      <th>Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -694,23 +565,7 @@ export default function StaffDashboard() {
                           >
                             {statusLabel(m.status)}
                           </span>
-                        </td>
-                        <td>
-                          <div className="flex gap-2">
-                            <button
-                              className={secondary}
-                              onClick={() => handleEditMember(m)}
-                            >
-                              Sửa
-                            </button>
-                            <button
-                              className={secondary}
-                              onClick={() => handleToggleMemberStatus(m)}
-                            >
-                              {m.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
-                            </button>
-                          </div>
-                        </td>
+                        </td>           
                       </tr>
                     ))}
                   </tbody>
@@ -720,7 +575,6 @@ export default function StaffDashboard() {
                 ) : dbMembers.length === 0 ? (
                   <div className="py-12 text-center">
                     <p className="text-base font-semibold text-slate-300">Chưa có dữ liệu hội viên trên máy chủ</p>
-                    <p className="mt-1 text-xs text-slate-500">Hãy nhấn "+ Thêm hội viên" để tạo tài khoản mới.</p>
                   </div>
                 ) : filteredMembers.length === 0 ? (
                   <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy hội viên nào phù hợp với từ khóa.</p>
@@ -803,76 +657,6 @@ export default function StaffDashboard() {
                 ) : null}
               </div>
             )}
-
-            {/* TAB MEMBERSHIP */}
-            {tab === 'plans' && (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {filteredPlans.map((p) => {
-                  const isActive = p.status === 'ACTIVE' || p.isActive === true
-                  return (
-                    <article className="rounded-xl border border-slate-800 bg-slate-950/60 p-5 flex flex-col justify-between" key={p.id}>
-                      <div>
-                        <div className="flex justify-between items-start gap-2">
-                          <h3 className="font-bold text-white text-lg">{p.name}</h3>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                              isActive
-                                ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                                : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
-                            }`}
-                          >
-                            {statusLabel(isActive ? 'ACTIVE' : 'INACTIVE')}
-                          </span>
-                        </div>
-                        <p className="mt-2 text-2xl font-black text-emerald-400">{money(p.price)}</p>
-                        <p className="text-xs text-slate-400 mt-1">
-                          ⏱ {p.durationDays} ngày · 🏋️ {p.ptSessions || 0} buổi PT
-                        </p>
-                        <p className="my-3 text-sm text-slate-300 leading-relaxed">
-                          {p.description || (Array.isArray(p.benefits) ? p.benefits.join(', ') : '') || 'Gói tập tiêu chuẩn FitHub.'}
-                        </p>
-                      </div>
-                      <div className="flex gap-2 pt-3 border-t border-slate-800">
-                        <button
-                          className={secondary}
-                          onClick={() => {
-                            setPlanForm({
-                              id: p.id,
-                              name: p.name,
-                              price: p.price,
-                              durationDays: p.durationDays,
-                              ptSessions: p.ptSessions || 0,
-                              description: p.description || (Array.isArray(p.benefits) ? p.benefits.join(', ') : ''),
-                              status: isActive ? 'ACTIVE' : 'INACTIVE',
-                            })
-                            setPlanModal(true)
-                          }}
-                        >
-                          Chỉnh sửa
-                        </button>
-                        <button
-                          className={secondary}
-                          onClick={() => handleTogglePlanStatus(p)}
-                        >
-                          {isActive ? 'Ngừng áp dụng' : 'Kích hoạt'}
-                        </button>
-                      </div>
-                    </article>
-                  )
-                })}
-                {isLoadingApi ? (
-                  <p className="col-span-full py-12 text-center text-sm text-slate-400">Đang tải gói Membership…</p>
-                ) : dbPlans.length === 0 ? (
-                  <div className="col-span-full py-12 text-center">
-                    <p className="text-base font-semibold text-slate-300">Chưa có gói Membership nào trên máy chủ</p>
-                    <p className="mt-1 text-xs text-slate-500">Hãy nhấn "+ Thêm gói" để tạo gói tập mới.</p>
-                  </div>
-                ) : filteredPlans.length === 0 ? (
-                  <p className="col-span-full py-12 text-center text-sm text-slate-400">Không tìm thấy gói Membership phù hợp.</p>
-                ) : null}
-              </div>
-            )}
-
             {/* TAB BOOKINGS */}
             {tab === 'bookings' && (
               <>
@@ -1347,106 +1131,6 @@ export default function StaffDashboard() {
             </div>
           </section>
         )}
-
-        {/* MODAL THÊM HỘI VIÊN */}
-        {memberModal && (
-          <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 backdrop-blur-sm p-4">
-            <form onSubmit={submitMember} className="w-full max-w-md space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-              <h2 className="text-xl font-bold text-white">Thêm hội viên mới</h2>
-              <input
-                className={input}
-                placeholder="Họ và tên *"
-                required
-                value={memberForm.name}
-                onChange={(e) => setMemberForm({ ...memberForm, name: e.target.value })}
-              />
-              <input
-                className={input}
-                type="email"
-                placeholder="Email *"
-                required
-                value={memberForm.email}
-                onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })}
-              />
-              <input
-                className={input}
-                placeholder="Số điện thoại"
-                value={memberForm.phone}
-                onChange={(e) => setMemberForm({ ...memberForm, phone: e.target.value })}
-              />
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" className={secondary} onClick={() => setMemberModal(false)}>
-                  Đóng
-                </button>
-                <button className={primary}>Lưu hội viên</button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* MODAL GÓI MEMBERSHIP */}
-        {planModal && (
-          <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 backdrop-blur-sm p-4">
-            <form onSubmit={submitPlan} className="w-full max-w-lg space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-              <h2 className="text-xl font-bold text-white">
-                {planForm.id ? 'Chỉnh sửa gói Membership' : 'Thêm gói Membership mới'}
-              </h2>
-              <input
-                className={input}
-                required
-                placeholder="Tên gói *"
-                value={planForm.name}
-                onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })}
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <label className="text-xs font-semibold text-slate-300">
-                  Giá (VNĐ)
-                  <input
-                    className={`${input} mt-1`}
-                    type="number"
-                    min="0"
-                    value={planForm.price}
-                    onChange={(e) => setPlanForm({ ...planForm, price: e.target.value })}
-                  />
-                </label>
-                <label className="text-xs font-semibold text-slate-300">
-                  Thời hạn (ngày)
-                  <input
-                    className={`${input} mt-1`}
-                    type="number"
-                    min="1"
-                    value={planForm.durationDays}
-                    onChange={(e) => setPlanForm({ ...planForm, durationDays: e.target.value })}
-                  />
-                </label>
-              </div>
-              <label className="block text-xs font-semibold text-slate-300">
-                Số buổi PT
-                <input
-                  className={`${input} mt-1`}
-                  type="number"
-                  min="0"
-                  value={planForm.ptSessions}
-                  onChange={(e) => setPlanForm({ ...planForm, ptSessions: e.target.value })}
-                />
-              </label>
-              <textarea
-                className={input}
-                rows="3"
-                placeholder="Mô tả / quyền lợi gói..."
-                value={planForm.description || ''}
-                onChange={(e) => setPlanForm({ ...planForm, description: e.target.value })}
-              />
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" className={secondary} onClick={() => setPlanModal(false)}>
-                  Đóng
-                </button>
-                <button className={primary}>Lưu gói</button>
-              </div>
-            </form>
-          </div>
-        )}
-
         {/* THÔNG BÁO TOAST - PHÂN BIỆT RÕ LỖI VÀ THÀNH CÔNG */}
         {notice && (
           <div

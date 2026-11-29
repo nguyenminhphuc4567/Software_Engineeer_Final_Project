@@ -12,10 +12,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.fitness.fitness_backend.dto.request.BatchBookingRequest;
 import com.fitness.fitness_backend.dto.request.BookingRequest;
 import com.fitness.fitness_backend.dto.request.PtBookingDecisionRequest;
 import com.fitness.fitness_backend.dto.response.BookingDetailsDto;
 import com.fitness.fitness_backend.dto.response.CancelBookingResponse;
+import com.fitness.fitness_backend.entity.Booking;
 import com.fitness.fitness_backend.repository.BookingViewRepository;
 import com.fitness.fitness_backend.security.CurrentUser;
 import com.fitness.fitness_backend.service.BookingService;
@@ -53,6 +55,17 @@ public class BookingController {
 		long memberId = CurrentUser.requireRole("MEMBER").accountId();
 		var created = bookingService.createBooking(request, memberId);
 		return ResponseEntity.status(HttpStatus.CREATED).body(views.findById(created.getId()).orElseThrow());
+	}
+
+	/** Đặt nhiều khung giờ cùng lúc với cùng một PT và một gói tập. */
+	@PostMapping("/batch")
+	public ResponseEntity<List<BookingDetailsDto>> createBookings(@RequestBody BatchBookingRequest request) {
+		long memberId = CurrentUser.requireRole("MEMBER").accountId();
+		List<Booking> created = bookingService.createBookings(request, memberId);
+		List<BookingDetailsDto> dtos = created.stream()
+				.map(b -> views.findById(b.getId()).orElseThrow())
+				.toList();
+		return ResponseEntity.status(HttpStatus.CREATED).body(dtos);
 	}
 
 	@DeleteMapping("/{bookingId}")

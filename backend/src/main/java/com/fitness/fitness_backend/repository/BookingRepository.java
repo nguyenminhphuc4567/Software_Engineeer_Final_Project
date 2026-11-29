@@ -34,6 +34,21 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 	List<Long> findActiveScheduleIds(@Param("ptId") Long ptId, @Param("from") java.time.LocalDate from,
 			@Param("to") java.time.LocalDate to, @Param("statuses") Collection<BookingStatus> statuses);
 
+	/**
+	 * Trong một danh sách scheduleId, trả về những id nào đã có booking PENDING/CONFIRMED.
+	 * Dùng khi đặt nhiều khung giờ cùng lúc để báo đúng khung nào vừa bị người khác đặt trước.
+	 * Đặt tên khác với {@link #findActiveScheduleIds(Long, java.time.LocalDate, java.time.LocalDate, Collection)}
+	 * ở trên (4 tham số, dùng cho PtScheduleService) để không trùng chữ ký.
+	 */
+	@Query("""
+			select b.schedule.id from Booking b
+			where b.schedule.id in :scheduleIds
+			  and b.status in (
+			        com.fitness.fitness_backend.entity.BookingStatus.PENDING,
+			        com.fitness.fitness_backend.entity.BookingStatus.CONFIRMED)
+			""")
+	List<Long> findBookedScheduleIds(@Param("scheduleIds") Collection<Long> scheduleIds);
+
 	List<Booking> findByMember_IdAndStatusOrderByStartTimeDesc(Long memberId, BookingStatus status);
 
 	List<Booking> findByPt_IdAndStatusOrderByStartTimeDesc(Long ptId, BookingStatus status);

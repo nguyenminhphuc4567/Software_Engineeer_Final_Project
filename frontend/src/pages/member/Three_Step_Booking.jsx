@@ -7,6 +7,7 @@ import DatePickerPopup from '../../components/DatePickerPopup'
 import { toDateStr, fmtDate } from '../../utils/datetime'
 
 const EMPTY_MEMBERSHIP = { status: 'NONE', remainingSessions: 0, endDate: '', totalSessions: 0 }
+const MAX_SLOTS_PER_BOOKING = 8 // khớp MAX_SLOTS_PER_BATCH ở BookingService (backend)
 const mapPt = (pt) => ({ ...pt, name: pt.fullName, experience: pt.experienceYears })
 
 export default function ThreeStepBooking() {
@@ -19,7 +20,7 @@ export default function ThreeStepBooking() {
   const [step, setStep] = useState(location.state?.selectedPtId ? 2 : 1)
   const [selectedPtId, setSelectedPtId] = useState(Number(location.state?.selectedPtId) || 0)
   const [selectedDate, setSelectedDate] = useState(today)
-  const [selectedTime, setSelectedTime] = useState(null)
+  const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [note, setNote] = useState('')
   const [policyAgreed, setPolicyAgreed] = useState(false)
   const [error, setError] = useState('')
@@ -50,7 +51,7 @@ export default function ThreeStepBooking() {
     const controller = new AbortController()
     setLoadingSlots(true)
     api.ptSchedules(selectedPtId, selectedDate, selectedDate, controller.signal)
-      .then((rows) => { setScheduleRows(rows || []); setSelectedTime(null) })
+      .then((rows) => { setScheduleRows(rows || []); setSelectedIds(new Set()) })
       .catch((e) => { if (e.name !== 'AbortError') setError(e.message) })
       .finally(() => { if (!controller.signal.aborted) setLoadingSlots(false) })
     return () => controller.abort()
@@ -61,13 +62,23 @@ export default function ThreeStepBooking() {
   // BR-12 và UC-12 AF-3: gói phải còn hiệu lực và còn lượt
   const canBook = membership.bookable === true
 
-  const slots = useMemo(() => scheduleRows.map((slot) => ({
-    ...slot,
-    time: slot.start,
-    status: bookings.some((booking) => ['PENDING', 'CONFIRMED'].includes(booking.status)
-      && booking.date === slot.date && booking.start === slot.start) ? 'MY_BOOKING' : slot.status,
-  })), [scheduleRows, bookings])
-  const selectedSlot = scheduleRows.find((slot) => slot.start === selectedTime && slot.status === 'AVAILABLE')
+  const slots = useMemo(() => scheduleRows
+    // Ẩn hẳn khung giờ vắt qua nửa đêm (end <= start, ví dụ 23:30 - 00:00): hệ thống đặt lịch
+    // chưa hỗ trợ đúng trường hợp này, nên không cho hiển thị để tránh đặt lỗi.
+    .filter((slot) => slot.end > slot.start)
+    .map((slot) => ({
+      ...slot,
+      time: slot.start,
+      status: bookings.some((booking) => ['PENDING', 'CONFIRMED'].includes(booking.status)
+        && booking.date === slot.date && booking.start === slot.start) ? 'MY_BOOKING' : slot.status,
+    })), [scheduleRows, bookings])
+  // Chỉ giữ các khung còn AVAILABLE tại thời điểm render (một khung có thể vừa bị người khác đặt).
+  const selectedSlots = useMemo(
+    () => slots.filter((slot) => selectedIds.has(slot.id) && slot.status === 'AVAILABLE')
+      .sort((a, b) => a.time.localeCompare(b.time)),
+    [slots, selectedIds],
+  )
+  const totalSelected = selectedSlots.length
   const availableCount = slots.filter((slot) => slot.status === 'AVAILABLE').length
   const hasAvailable = availableCount > 0
   const morning = slots.filter((slot) => Number(slot.time.split(':')[0]) < 12)
@@ -106,8 +117,8 @@ export default function ThreeStepBooking() {
       setError('Lịch khung giờ vẫn đang tải. Vui lòng đợi một chút rồi thử lại.')
       return
     }
-    if (!selectedSlot) {
-      setError('Khung giờ đã chọn không còn khả dụng. Hãy quay lại và chọn một khung giờ đang trống.')
+    if (totalSelected === 0) {
+      setError('Khung giờ đã chọn không còn khả dụng. Hãy quay lại và chọn ít nhất một khung giờ đang trống.')
       setStep(2)
       return
     }
@@ -117,16 +128,21 @@ export default function ThreeStepBooking() {
     }
     setSubmitting(true)
     try {
-      const booking = await api.createBooking({ scheduleId: selectedSlot.id, ptId: currentPt.id, membershipId: membership.id, note })
+      const bookings = await api.createBookingsBatch({
+        ptId: currentPt.id,
+        membershipId: membership.id,
+        scheduleIds: selectedSlots.map((slot) => slot.id),
+        note,
+      })
       setError('')
-      setSuccess(booking)
+      setSuccess(bookings)
       await Promise.all([
         refreshMembership().catch(() => {}),
         api.bookings().then((rows) => setBookings(rows || [])).catch(() => {}),
       ])
     } catch (e) {
       setError(e.status ? `Backend từ chối đặt lịch (HTTP ${e.status}): ${e.message}` : e.message)
-      setSelectedTime(null)
+      setSelectedIds(new Set())
       setStep(2)
       api.ptSchedules(selectedPtId, selectedDate, selectedDate).then((rows) => setScheduleRows(rows || [])).catch(() => {})
       api.bookings().then((rows) => setBookings(rows || [])).catch(() => {})
@@ -135,28 +151,44 @@ export default function ThreeStepBooking() {
     }
   }
 
+  const toggleSlot = (slot) => {
+    setError('')
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(slot.id)) {
+        next.delete(slot.id)
+        return next
+      }
+      if (next.size >= MAX_SLOTS_PER_BOOKING) {
+        setError(`Chỉ được chọn tối đa ${MAX_SLOTS_PER_BOOKING} khung giờ trong một lần đặt.`)
+        return prev
+      }
+      next.add(slot.id)
+      return next
+    })
+  }
+
   const renderSlot = (s) => {
     if (s.status === 'AVAILABLE')
       return (
         <button
-          key={s.time}
-          className={`slot-btn ${selectedTime === s.time ? 'selected' : ''}`}
-          onClick={() => {
-            setSelectedTime(s.time)
-            setError('')
-          }}
+          key={s.id}
+          type="button"
+          aria-pressed={selectedIds.has(s.id)}
+          className={`slot-btn ${selectedIds.has(s.id) ? 'selected' : ''}`}
+          onClick={() => toggleSlot(s)}
         >
           {s.time} - {s.end}
         </button>
       )
     if (s.status === 'MY_BOOKING')
       return (
-        <button key={s.time} className="slot-btn slot-my-booking" disabled>
+        <button key={s.id} type="button" className="slot-btn slot-my-booking" disabled>
           {s.time} - {s.end}<br /><small>(Bạn đã đặt)</small>
         </button>
       )
     return (
-      <button key={s.time} className="slot-btn slot-busy" disabled>
+      <button key={s.id} type="button" className="slot-btn slot-busy" disabled>
           {s.time} - {s.end}<br /><small>{s.status === 'PAST' ? '(Đã qua)' : '(Bận)'}</small>
       </button>
     )
@@ -201,7 +233,7 @@ export default function ThreeStepBooking() {
                 key={pt.id}
                 onClick={() => {
                   setSelectedPtId(pt.id)
-                  setSelectedTime(null)
+                  setSelectedIds(new Set())
                 }}
                 className={`flex items-center gap-4 p-4 rounded-2xl border cursor-pointer transition ${
                   selectedPtId === pt.id
@@ -243,7 +275,7 @@ export default function ThreeStepBooking() {
             min={today}
             onChange={(date) => {
               setSelectedDate(date || today)
-              setSelectedTime(null)
+              setSelectedIds(new Set())
               setError('')
             }}
           />
@@ -272,14 +304,14 @@ export default function ThreeStepBooking() {
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-5">
             <button className="btn-secondary" onClick={() => setStep(1)}>← Quay lại chọn PT</button>
             <div className="flex items-center gap-4">
-              {selectedTime && (
+              {totalSelected > 0 && (
                 <span className="text-xs text-slate-300">
-                  Đã chọn: <strong className="text-emerald-400">{selectedTime} - {selectedSlot?.end}</strong>, {fmtDate(selectedDate)}
+                  Đã chọn <strong className="text-emerald-400">{totalSelected} khung giờ</strong>, {fmtDate(selectedDate)}
                 </span>
               )}
               <button
                 className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed"
-                disabled={!selectedTime}
+                disabled={totalSelected === 0}
                 onClick={() => {
                   setError('')
                   setStep(3)
@@ -305,14 +337,20 @@ export default function ThreeStepBooking() {
               <span className="text-slate-400">Ngày tập</span>
               <strong className="text-white">{fmtDate(selectedDate)}</strong>
             </div>
-            <div className="flex justify-between py-3 border-b border-slate-800">
-              <span className="text-slate-400">Khung giờ</span>
-              <strong className="text-white">{selectedTime} - {selectedSlot?.end} (30 phút)</strong>
+            <div className="py-3 border-b border-slate-800">
+              <span className="text-slate-400">Khung giờ đã chọn ({totalSelected})</span>
+              <ul className="mt-2 space-y-1">
+                {selectedSlots.map((slot) => (
+                  <li key={slot.id} className="flex justify-between text-white">
+                    <span>{slot.time} - {slot.end}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
             <div className="flex justify-between py-3 border-b border-slate-800">
               <span className="text-slate-400">Gói tập áp dụng</span>
               <strong className="text-emerald-400">
-                Trừ 1 buổi (còn {membership.remainingSessions - 1} buổi)
+                Trừ {totalSelected} buổi (còn {membership.remainingSessions - totalSelected} buổi)
               </strong>
             </div>
 
@@ -350,17 +388,22 @@ export default function ThreeStepBooking() {
       )}
 
       {/* Popup thành công */}
-      {success && (
+      {success && success.length > 0 && (
         <div className="modal-overlay">
           <div className="modal-content text-center">
             <div className="text-5xl text-emerald-400">✓</div>
-            <h3>Đặt lịch thành công!</h3>
+            <h3>{success.length > 1 ? `Đặt ${success.length} lịch thành công!` : 'Đặt lịch thành công!'}</h3>
             <p>
-              Mã đặt lịch: <strong className="text-white">{success.code || success.id}</strong>
-              <br />
-              Buổi tập với HLV <strong className="text-white">{success.ptName}</strong> lúc{' '}
-              <strong className="text-white">{success.start} - {success.end}, {fmtDate(success.date)}</strong>.
-              <br />
+              Buổi tập với HLV <strong className="text-white">{success[0].ptName}</strong>, {fmtDate(success[0].date)}:
+            </p>
+            <ul className="text-left mx-auto mt-2 mb-2" style={{ maxWidth: 320 }}>
+              {success.map((booking) => (
+                <li key={booking.id} className="text-white">
+                  Mã <strong>{booking.code || booking.id}</strong>: {booking.start} - {booking.end}
+                </li>
+              ))}
+            </ul>
+            <p>
               Trạng thái: <strong className="text-amber-400">Chờ HLV xác nhận</strong>.
             </p>
             <button className="btn-primary w-full" onClick={() => navigate('/my-bookings')}>

@@ -358,14 +358,13 @@ export default function LoginPage() {
                   Thoáng đãng • Chuyên nghiệp
                 </span>
                 <span className="font-mono-code text-[11px] text-[#77767b] mt-1">
-                  Khung giờ vắng: 06:00 - 16:00 | Giờ cao điểm: 17:30 - 20:00
+                  Khung giờ vắng: 06:00 - 16:30 | Giờ cao điểm: 16:30 - 20:00
                 </span>
               </div>
-
-              <div className="flex items-center gap-2 self-start sm:self-center">
-                <div className="px-3.5 py-1.5 rounded-full bg-white text-emerald-700 font-mono-code text-[12px] font-bold shadow-[2px_3px_6px_rgba(15,15,17,0.08)] flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  LÝ TƯỞNG
+                  <div className="flex items-center gap-2 self-start sm:self-center">
+      <div className="px-3.5 py-1.5 rounded-full bg-white text-gray-600 font-mono-code text-[12px] font-bold shadow-[2px_3px_6px_rgba(15,15,17,0.08)] flex items-center gap-2">
+        <span className="w-2 h-2 rounded-full bg-gray-400 animate-pulse"></span>
+        LÝ TƯỞNG
                 </div>
               </div>
             </div>
@@ -663,13 +662,6 @@ export default function LoginPage() {
             <span>HỆ THỐNG QUẢN LÝ TẬP LUYỆN</span>
           </div>
           <div className="flex flex-wrap items-center justify-center md:justify-end gap-5 sm:gap-6 font-mono-code text-[10px] sm:text-[11px] font-medium">
-            <button
-              type="button"
-              onClick={() => setShowForgotModal(true)}
-              className="hover:text-black transition-colors"
-            >
-              HỖ TRỢ TÀI KHOẢN
-            </button>
             <span className="hover:text-black transition-colors">
               HOTLINE: 1900 6868
             </span>

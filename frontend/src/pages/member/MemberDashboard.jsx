@@ -42,7 +42,7 @@ export default function MemberDashboard() {
 
   return <main className="fb-page member-dashboard">
     <div className="fb-shell">
-      <header className="fb-page-header member-welcome"><div><p className="fb-eyebrow">MEMBER SPACE <span>•</span> TỔNG QUAN</p><h1>Chào bạn, {CURRENT_MEMBER.name.split(' ').pop()} <span className="welcome-spark">✦</span></h1><p className="fb-subtitle">Mỗi buổi tập là một bước gần hơn tới phiên bản khỏe mạnh hơn của bạn.</p></div><Link className="fb-button fb-button--primary" to="/booking"><span aria-hidden="true">＋</span> Đặt lịch tập</Link></header>
+      <header className="fb-page-header member-welcome"><div><p className="fb-eyebrow">MEMBER SPACE <span>•</span> TỔNG QUAN</p><h1>Chào bạn {CURRENT_MEMBER.name.split(' ').pop()} <span className="welcome-spark"></span></h1><p className="fb-subtitle">Mỗi buổi tập là một bước gần hơn tới phiên bản khỏe mạnh hơn của bạn.</p></div><Link className="fb-button fb-button--primary" to="/booking"><span aria-hidden="true">＋</span> Đặt lịch tập</Link></header>
 
       {state === 'error' && !plan && <div role="alert" className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-300" style={{ marginTop: 18 }}>⚠️ {error} <button className="fb-button" style={{ marginLeft: 12 }} onClick={refresh}>Thử lại</button></div>}
 

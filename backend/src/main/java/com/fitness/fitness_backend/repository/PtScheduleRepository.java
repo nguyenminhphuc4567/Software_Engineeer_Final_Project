@@ -65,4 +65,23 @@ public interface PtScheduleRepository extends JpaRepository<PtSchedule, Long> {
 	Optional<PtSchedule> findByIdAndPtIdForUpdate(
 			@Param("scheduleId") Long scheduleId,
 			@Param("ptId") Long ptId);
+
+	/**
+	 * Khóa nhiều dòng pt_schedule cùng lúc (FOR UPDATE) trước khi tạo nhiều booking trong một lần đặt.
+	 * Gọi trước phải truyền scheduleIds đã sắp xếp tăng dần và loại trùng: cùng một thứ tự khóa giữa
+	 * các transaction chạy đồng thời giúp giảm nguy cơ deadlock so với khóa theo thứ tự ngẫu nhiên.
+	 * Trả về ít hơn scheduleIds.size() nghĩa là có id không tồn tại hoặc không thuộc PT này.
+	 */
+	@Transactional
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+	@Query("""
+			select s from PtSchedule s
+			where s.id in :scheduleIds
+			  and s.pt.id = :ptId
+			order by s.id asc
+			""")
+	List<PtSchedule> findAllByIdInAndPtIdForUpdate(
+			@Param("scheduleIds") List<Long> scheduleIds,
+			@Param("ptId") Long ptId);
 }
