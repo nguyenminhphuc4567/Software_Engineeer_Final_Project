@@ -2,14 +2,6 @@ import { useState } from 'react'
 import { useLocation, Link, Navigate } from 'react-router-dom'
 import { useAuth, homeFor } from '../../context/AuthContext'
 
-// Tài khoản mẫu trong seed backend (db/dev/V1000) phục vụ kiểm thử nhanh
-const DEMO_ACCOUNTS = {
-  MEMBER: { label: 'Hội viên', identifier: 'member1@fithub.vn', password: 'Password1' },
-  PT: { label: 'HLV (PT)', identifier: 'pt.nguyen@fithub.vn', password: 'Password1' },
-  STAFF: { label: 'Nhân viên', identifier: 'staff@fithub.vn', password: 'Password1' },
-  ADMIN: { label: 'Admin', identifier: 'admin@fithub.vn', password: 'Password1' },
-}
-
 export default function LoginPage() {
   const location = useLocation()
   const { user, login } = useAuth()
@@ -28,12 +20,6 @@ export default function LoginPage() {
   // Đã có phiên đăng nhập thì chuyển hướng thẳng theo role
   if (user) {
     return <Navigate to={homeFor(user.role)} replace />
-  }
-
-  const fillDemo = (key) => {
-    setIdentifier(DEMO_ACCOUNTS[key].identifier)
-    setPassword(DEMO_ACCOUNTS[key].password)
-    setError('')
   }
 
   const handleSubmit = async (e) => {
@@ -402,28 +388,6 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              {/* Nút chọn nhanh tài khoản mẫu (phục vụ kiểm thử & chấm đồ án) */}
-              <div className="mt-6 p-3 rounded-2xl bg-[#131417]/80 border border-white/5">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-mono-code text-[10px] text-[#858386] uppercase tracking-wider">
-                    Chọn loại tài khoản:
-                  </span>
-                  <span className="font-mono-code text-[9px] text-[#5d5e63]">DỮ LIỆU FIT-HUB</span>
-                </div>
-                <div className="grid grid-cols-4 gap-2">
-                  {Object.entries(DEMO_ACCOUNTS).map(([key, acc]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => fillDemo(key)}
-                      className="py-1.5 px-2 rounded-xl bg-[#202226] hover:bg-[#2c2f36] active:scale-95 text-[#c8c5ca] hover:text-white font-mono-code text-[11px] font-medium transition-all text-center truncate shadow-[2px_2px_4px_rgba(0,0,0,0.3)]"
-                    >
-                      {acc.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {/* Thông báo lỗi / thành công */}
               {error && (
                 <div role="alert" className="mt-4 p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs font-mono-code flex items-start gap-2.5">
@@ -450,7 +414,7 @@ export default function LoginPage() {
                       Email hoặc Số điện thoại
                     </label>
                     <span className="font-mono-code text-[10px] text-[#77767b]">
-                      Ví dụ: member1@fithub.vn
+                      Dùng email hoặc số điện thoại đã đăng ký
                     </span>
                   </div>
 

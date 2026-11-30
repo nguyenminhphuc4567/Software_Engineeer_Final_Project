@@ -696,12 +696,3 @@ body { background: var(--slate-950); color: var(--slate-100); }
   .nav-account { padding-bottom: 4px; }
 }
 
-.pt-price-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 360px); gap: 24px; align-items: center; margin: 0 0 24px; padding: 24px; }
-.pt-price-panel h2 { margin: 4px 0 8px; }
-.pt-current-price { display: block; margin-top: 14px; color: var(--slate-900, #172033); }
-.pt-price-form { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: end; }
-.pt-price-form label { grid-column: 1 / -1; font-weight: 600; }
-.pt-price-form input { min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid #d5d1c9; border-radius: 10px; font: inherit; }
-.pt-price-form button { min-height: 44px; white-space: nowrap; }
-.pt-price-message { grid-column: 1 / -1; margin: 0; color: #426b56; font-size: .9rem; }
-@media (max-width: 700px) { .pt-price-panel { grid-template-columns: 1fr; } }

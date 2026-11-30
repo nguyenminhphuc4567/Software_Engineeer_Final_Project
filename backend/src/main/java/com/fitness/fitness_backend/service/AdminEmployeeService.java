@@ -18,6 +18,7 @@ import com.fitness.fitness_backend.entity.PayrollRecord;
 import com.fitness.fitness_backend.exception.ApiException;
 import com.fitness.fitness_backend.repository.EmployeeProfileRepository;
 import com.fitness.fitness_backend.repository.PayrollRecordRepository;
+import com.fitness.fitness_backend.validation.Validators;
 
 import lombok.RequiredArgsConstructor;
 
@@ -70,17 +71,36 @@ public class AdminEmployeeService {
 					Map.of("accountId", "Hãy tạo tài khoản Staff hoặc PT trước."));
 		}
 		Long accountId = req.accountId();
-				if (accountId != null) {
-			if (req.name() != null && !req.name().isBlank()) {
-				jdbc.update("UPDATE pt_profile SET full_name = :name WHERE account_id = :id",
-						new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("name", req.name().trim()).addValue("id", accountId));
-				jdbc.update("UPDATE staff_profile SET full_name = :name WHERE account_id = :id",
-						new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("name", req.name().trim()).addValue("id", accountId));
+		if (req.email() != null) {
+			String email = Validators.normalizeEmail(req.email());
+			String emailError = Validators.checkEmail(email);
+			if (emailError != null) {
+				throw ApiException.badRequest("Email chưa hợp lệ.", Map.of("email", emailError));
 			}
-			if (req.phone() != null && !req.phone().isBlank()) {
-				jdbc.update("UPDATE account SET phone = :phone WHERE id = :id",
-						new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("phone", req.phone().trim()).addValue("id", accountId));
+			Boolean emailUsedByAnotherAccount = jdbc.queryForObject(
+					"SELECT EXISTS (SELECT 1 FROM account WHERE email = :email AND id <> :id)",
+					new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
+							.addValue("email", email).addValue("id", accountId), Boolean.class);
+			if (Boolean.TRUE.equals(emailUsedByAnotherAccount)) {
+				throw ApiException.conflict("Email này đã được tài khoản khác sử dụng.");
 			}
+			int updated = jdbc.update(
+					"UPDATE account SET email = :email WHERE id = :id AND role IN ('STAFF', 'PT')",
+					new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
+							.addValue("email", email).addValue("id", accountId));
+			if (updated == 0) {
+				throw ApiException.notFound("Không tìm thấy tài khoản nhân viên hoặc huấn luyện viên.");
+			}
+		}
+		if (req.name() != null && !req.name().isBlank()) {
+			jdbc.update("UPDATE pt_profile SET full_name = :name WHERE account_id = :id",
+					new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("name", req.name().trim()).addValue("id", accountId));
+			jdbc.update("UPDATE staff_profile SET full_name = :name WHERE account_id = :id",
+					new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("name", req.name().trim()).addValue("id", accountId));
+		}
+		if (req.phone() != null && !req.phone().isBlank()) {
+			jdbc.update("UPDATE account SET phone = :phone WHERE id = :id",
+					new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("phone", req.phone().trim()).addValue("id", accountId));
 		}
 
 		EmployeeProfile ep = employeeRepository.findByAccountId(accountId)

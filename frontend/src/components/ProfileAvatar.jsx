@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useAppData } from '../context/AppDataContext'
+import { api } from '../services/http'
 import { compressAvatar, validateAvatarFile } from '../utils/avatar'
 import DefaultAvatar from './DefaultAvatar'
 import '../styles/avatar.css'
@@ -10,8 +11,10 @@ const ROLE_LABEL = { MEMBER: 'Hội viên', PT: 'Huấn luyện viên', STAFF: '
 export default function ProfileAvatar({ role, name, fallbackSrc, size = 40, className = '', editable = true }) {
   const { profileAvatars, setProfileAvatar } = useAppData()
 
-  const customAvatar = profileAvatars?.[role] || ''
-  const src = customAvatar || fallbackSrc || ''
+  const [serverAvatar, setServerAvatar] = useState(fallbackSrc || '')
+  const customAvatar = role === 'PT' ? '' : profileAvatars?.[role] || ''
+  const src = role === 'PT' ? serverAvatar : customAvatar || fallbackSrc || ''
+  const hasCustomAvatar = role === 'PT' ? Boolean(serverAvatar) : Boolean(customAvatar)
 
   const [brokenSrc, setBrokenSrc] = useState('') // ảnh lỗi thì quay về ảnh mặc định
   const [open, setOpen] = useState(false)
@@ -27,6 +30,9 @@ export default function ProfileAvatar({ role, name, fallbackSrc, size = 40, clas
   const displayName = name || 'Người dùng'
 
   const close = useCallback(() => setOpen(false), [])
+
+  useEffect(() => setServerAvatar(fallbackSrc || ''), [fallbackSrc])
+  useEffect(() => setBrokenSrc(''), [src])
 
   // Khung xem ảnh: khóa cuộn trang, đóng bằng ESC, giữ focus trong khung, trả focus khi đóng
   useEffect(() => {
@@ -77,7 +83,12 @@ export default function ProfileAvatar({ role, name, fallbackSrc, size = 40, clas
       setBusy(true)
       setMessage(null)
       const dataUrl = await compressAvatar(file)
-      setProfileAvatar(role, dataUrl)
+      if (role === 'PT') {
+        const result = await api.updatePtAvatar(dataUrl)
+        setServerAvatar(result.avatar || '')
+      } else {
+        setProfileAvatar(role, dataUrl)
+      }
       setMessage({ type: 'success', text: 'Đã cập nhật ảnh đại diện.' })
     } catch (err) {
       setMessage({ type: 'error', text: err.message || 'Không thể cập nhật ảnh đại diện.' })
@@ -86,10 +97,23 @@ export default function ProfileAvatar({ role, name, fallbackSrc, size = 40, clas
     }
   }
 
-  const handleRemove = () => {
+  const handleRemove = async () => {
     if (!window.confirm('Xóa ảnh đại diện và quay về ảnh mặc định?')) return
-    setProfileAvatar(role, '')
-    setMessage({ type: 'success', text: 'Đã xóa ảnh đại diện.' })
+    try {
+      setBusy(true)
+      setMessage(null)
+      if (role === 'PT') {
+        await api.updatePtAvatar('')
+        setServerAvatar('')
+      } else {
+        setProfileAvatar(role, '')
+      }
+      setMessage({ type: 'success', text: 'Đã xóa ảnh đại diện.' })
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message || 'Không thể xóa ảnh đại diện.' })
+    } finally {
+      setBusy(false)
+    }
   }
 
   const openViewer = () => {
@@ -154,9 +178,9 @@ export default function ProfileAvatar({ role, name, fallbackSrc, size = 40, clas
                     onClick={() => inputRef.current?.click()}
                     disabled={busy}
                   >
-                    {busy ? 'Đang xử lý...' : customAvatar ? 'Đổi ảnh đại diện' : 'Tải ảnh lên'}
+                    {busy ? 'Đang xử lý...' : hasCustomAvatar ? 'Đổi ảnh đại diện' : 'Tải ảnh lên'}
                   </button>
-                  {customAvatar && (
+                  {hasCustomAvatar && (
                     <button type="button" className="pav-action pav-action--danger" onClick={handleRemove} disabled={busy}>
                       Xóa ảnh
                     </button>

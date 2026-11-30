@@ -1,6 +1,6 @@
 package com.fitness.fitness_backend.service;
 
-import java.math.BigDecimal;
+import java.util.Base64;
 import java.util.Map;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -8,9 +8,8 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fitness.fitness_backend.dto.request.UpdatePtPriceRequest;
-import com.fitness.fitness_backend.dto.response.PtPriceResponse;
-import com.fitness.fitness_backend.entity.AuditAction;
+import com.fitness.fitness_backend.dto.request.UpdatePtAvatarRequest;
+import com.fitness.fitness_backend.dto.response.PtAvatarResponse;
 import com.fitness.fitness_backend.exception.ApiException;
 import com.fitness.fitness_backend.security.CurrentUser;
 
@@ -19,34 +18,45 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class PtProfileService {
+	private static final int MAX_AVATAR_DATA_URL_CHARS = 1_400_000;
+	private static final int MAX_AVATAR_BYTES = 1_000_000;
+	private static final String JPEG_DATA_URL_PREFIX = "data:image/jpeg;base64,";
 
 	private final NamedParameterJdbcTemplate jdbc;
-	private final AuditService auditService;
-
-	@Transactional(readOnly = true)
-	public PtPriceResponse getPrice() {
-		long accountId = CurrentUser.requireRole("PT").accountId();
-		BigDecimal price = jdbc.query("SELECT price FROM pt_profile WHERE account_id = :id",
-				new MapSqlParameterSource("id", accountId), (rs, row) -> rs.getBigDecimal("price"))
-				.stream().findFirst().orElseThrow(() -> ApiException.notFound("Không tìm thấy hồ sơ PT."));
-		return new PtPriceResponse(price);
-	}
 
 	@Transactional
-	public PtPriceResponse updatePrice(UpdatePtPriceRequest request) {
+	public PtAvatarResponse updateAvatar(UpdatePtAvatarRequest request) {
 		long accountId = CurrentUser.requireRole("PT").accountId();
-		if (request == null || request.price() == null || request.price().signum() <= 0
-				|| request.price().compareTo(new BigDecimal("9999999999.99")) > 0) {
-			throw ApiException.badRequest("Giá một buổi tập phải lớn hơn 0 và không vượt quá 9.999.999.999,99 ₫.",
-					Map.of("price", "Nhập giá hợp lệ."));
+		String avatar = request == null ? null : request.avatar();
+		if (avatar != null && !avatar.isBlank()) {
+			validateAvatar(avatar);
+		} else {
+			avatar = null;
 		}
-		BigDecimal previous = jdbc.query("SELECT price FROM pt_profile WHERE account_id = :id",
-				new MapSqlParameterSource("id", accountId), (rs, row) -> rs.getBigDecimal("price"))
-				.stream().findFirst().orElseThrow(() -> ApiException.notFound("Không tìm thấy hồ sơ PT."));
-		jdbc.update("UPDATE pt_profile SET price = :price WHERE account_id = :id",
-				new MapSqlParameterSource().addValue("price", request.price()).addValue("id", accountId));
-		auditService.logChange("pt_profile", accountId, AuditAction.UPDATE,
-				Map.of("price", previous), Map.of("price", request.price()));
-		return new PtPriceResponse(request.price());
+
+		int updated = jdbc.update("UPDATE pt_profile SET avatar = :avatar WHERE account_id = :id",
+				new MapSqlParameterSource().addValue("avatar", avatar).addValue("id", accountId));
+		if (updated == 0) {
+			throw ApiException.notFound("Không tìm thấy hồ sơ PT.");
+		}
+		return new PtAvatarResponse(avatar);
+	}
+
+	private static void validateAvatar(String avatar) {
+		if (avatar.length() > MAX_AVATAR_DATA_URL_CHARS || !avatar.startsWith(JPEG_DATA_URL_PREFIX)) {
+			throw ApiException.badRequest("Ảnh đại diện không hợp lệ hoặc quá lớn. Hãy chọn lại ảnh.",
+					Map.of("avatar", "Ảnh JPEG đã nén không được vượt quá 1 MB."));
+		}
+		String encoded = avatar.substring(JPEG_DATA_URL_PREFIX.length());
+		try {
+			byte[] bytes = Base64.getDecoder().decode(encoded);
+			if (bytes.length < 3 || bytes.length > MAX_AVATAR_BYTES
+					|| (bytes[0] & 0xff) != 0xff || (bytes[1] & 0xff) != 0xd8 || (bytes[2] & 0xff) != 0xff) {
+				throw new IllegalArgumentException("Invalid JPEG payload");
+			}
+		} catch (IllegalArgumentException ex) {
+			throw ApiException.badRequest("Ảnh đại diện không hợp lệ hoặc quá lớn. Hãy chọn lại ảnh.",
+					Map.of("avatar", "Chỉ chấp nhận ảnh JPEG hợp lệ, tối đa 1 MB sau khi nén."));
+		}
 	}
 }
