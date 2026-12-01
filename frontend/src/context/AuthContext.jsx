@@ -65,11 +65,10 @@ export function AuthProvider({ children }) {
   }, [])
 
   const register = useCallback((payload) => api.register(payload), [])
-  const verifyRegistrationOtp = useCallback((payload) => api.verifyRegistrationOtp(payload), [])
 
   const logout = useCallback(() => { clearLocal() }, [clearLocal])
 
-  const value = useMemo(() => ({ user, ready, login, register, verifyRegistrationOtp, logout }), [user, ready, login, register, verifyRegistrationOtp, logout])
+  const value = useMemo(() => ({ user, ready, login, register, logout }), [user, ready, login, register, logout])
 
   if (!ready) {
     return <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: '#94a3b8', fontSize: 14 }}>Đang kiểm tra phiên đăng nhập…</div>

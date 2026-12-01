@@ -97,12 +97,7 @@ Khi đó `' OR '1'='1' --` chỉ là một email lạ, không khớp ai.
 | `APP_TOKEN_SECRET` | có (dev có mặc định) | không | Khóa ký token, từ 32 byte |
 | `APP_TOKEN_TTL_HOURS` | không | 168 | Thời hạn token (giờ) |
 | `CORS_ALLOWED_ORIGINS` | production | localhost:5173 | Origin frontend, cách nhau bằng dấu phẩy |
-| `MAIL_PROVIDER`, `MAIL_FROM` | để gửi OTP | `smtp`, `no-reply@fithub.vn` | Chọn `resend` cho Render Free hoặc `smtp` cho máy chủ hỗ trợ SMTP |
-| `RESEND_API_KEY` | nếu `MAIL_PROVIDER=resend` | không | API key gửi email; chỉ lưu ở Render, không đưa vào frontend/Git |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | nếu `MAIL_PROVIDER=smtp` | localhost:25 | Thông tin SMTP của dịch vụ email |
 | `spring.profiles.active` | không | không | `dev` bật seed và giá trị mặc định (viết đúng dạng này trong `.env`) |
-
-Để gửi OTP trên Render Free, đặt `MAIL_PROVIDER=resend`, thêm `RESEND_API_KEY` và đặt `MAIL_FROM` là địa chỉ gửi đã xác minh trong Resend. SMTP có thể bị Render Free chặn; khi chạy local có thể dùng SMTP của nhà cung cấp email.
 
 ### Quy tắc cho cả nhóm
 1. **Không nối chuỗi** dữ liệu người dùng vào SQL. Luôn dùng tham số (`:email`, `?`).
