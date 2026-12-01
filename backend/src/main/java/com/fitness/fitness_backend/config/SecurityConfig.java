@@ -37,7 +37,7 @@ public class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 				.requestMatchers("/api/health", "/error").permitAll()
-				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/register/verify", "/api/auth/login").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/plans", "/api/plans/*").permitAll()
 				.requestMatchers("/api/bookings/pt", "/api/bookings/*/confirm", "/api/bookings/*/reject", "/api/bookings/*/complete").hasRole("PT")
 				.requestMatchers("/api/memberships/**", "/api/bookings/**").hasRole("MEMBER")

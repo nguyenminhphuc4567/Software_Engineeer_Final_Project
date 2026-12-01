@@ -90,6 +90,7 @@ async function request(method, path, { body, query, auth = true, signal } = {}) 
  
 export const api = {
   register: (b) => request('POST', '/api/auth/register', { body: b, auth: false }),
+  verifyRegistrationOtp: (b) => request('POST', '/api/auth/register/verify', { body: b, auth: false }),
   login: (b) => request('POST', '/api/auth/login', { body: b, auth: false }),
   me: () => request('GET', '/api/me'),
   updateProfile: (b) => request('PUT', '/api/me/profile', { body: b }),
