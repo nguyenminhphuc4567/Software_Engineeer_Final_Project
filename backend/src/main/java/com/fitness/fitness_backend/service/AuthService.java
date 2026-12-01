@@ -3,6 +3,7 @@ package com.fitness.fitness_backend.service;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.sql.Timestamp;
 import java.security.SecureRandom;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
@@ -127,7 +128,8 @@ public class AuthService {
 				attempts = 0, sent_at = EXCLUDED.sent_at
 				""", new MapSqlParameterSource().addValue("email", email).addValue("phone", phone)
 				.addValue("password", encoder.encode(req.password())).addValue("name", name)
-				.addValue("otp", otpHash(email, otp)).addValue("expires", now.plusSeconds(600)).addValue("sent", now));
+				.addValue("otp", otpHash(email, otp)).addValue("expires", Timestamp.from(now.plusSeconds(600)))
+				.addValue("sent", Timestamp.from(now)));
 
 		String emailText = "Mã OTP đăng ký FitHub của bạn là: " + otp
 				+ "\nMã có hiệu lực trong 10 phút. Không chia sẻ mã này với bất kỳ ai.";
