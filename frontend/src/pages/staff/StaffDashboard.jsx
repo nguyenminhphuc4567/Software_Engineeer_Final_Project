@@ -486,7 +486,7 @@ export default function StaffDashboard() {
                               <span className="text-slate-400">· HLV {b.ptName}</span>
                             </p>
                             <p className="text-sm text-slate-400">
-                              📅 {fmtDate(b.date)} · ⏰ {b.start}–{b.end}
+                               {fmtDate(b.date)} ·  {b.start}–{b.end}
                             </p>
                           </div>
                           <span
@@ -562,7 +562,7 @@ export default function StaffDashboard() {
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   className={`${input} min-w-56`}
-                  placeholder="🔍 Tìm kiếm nhanh..."
+                  placeholder="Tìm kiếm nhanh..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -905,7 +905,7 @@ export default function StaffDashboard() {
                     <input
                       type="text"
                       className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500"
-                      placeholder="🔍 Tìm theo mã HĐ, tên hội viên, SĐT..."
+                      placeholder="Tìm theo mã HĐ, tên hội viên, SĐT..."
                       value={paymentSearch}
                       onChange={(e) => setPaymentSearch(e.target.value)}
                     />
@@ -926,7 +926,7 @@ export default function StaffDashboard() {
                     onClick={loadPayments}
                     disabled={loadingPayments}
                   >
-                    {loadingPayments ? 'Đang tải…' : '🔄 Làm mới'}
+                    {loadingPayments ? 'Đang tải…' : 'Làm mới'}
                   </button>
                 </div>
 
@@ -1164,7 +1164,7 @@ export default function StaffDashboard() {
                     <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
                       <div className="flex items-center justify-between pb-3 border-b border-slate-800">
                         <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                          <span className="text-emerald-400">💵</span> Xác nhận thu tiền
+                          <span className="text-emerald-400"></span> Xác nhận thu tiền
                         </h3>
                         <span className="font-mono-code text-xs px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
                           {confirmModal.code}
@@ -1214,7 +1214,7 @@ export default function StaffDashboard() {
                           }}
                         />
                         <p className="mt-1.5 text-[11px] text-slate-400">
-                          🔒 Thao tác yêu cầu mật khẩu để xác thực quyền thu ngân và ghi nhận vào nhật ký hệ thống.
+                           Thao tác yêu cầu mật khẩu để xác thực quyền thu ngân và ghi nhận vào nhật ký hệ thống.
                         </p>
 
                         {confirmError && (
@@ -1333,7 +1333,7 @@ export default function StaffDashboard() {
                 <div className="mb-3">
                   <input
                     className={input}
-                    placeholder={`🔍 Tìm ${feedbackRoleTab === 'MEMBER' ? 'hội viên' : 'HLV'} phản ánh...`}
+                    placeholder={` Tìm ${feedbackRoleTab === 'MEMBER' ? 'hội viên' : 'HLV'} phản ánh...`}
                     value={feedbackSearch}
                     onChange={(e) => setFeedbackSearch(e.target.value)}
                   />
