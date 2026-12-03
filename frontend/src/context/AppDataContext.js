@@ -601,7 +601,7 @@ export function AppDataProvider({ children }) {
   const registerMembership = async (
     planId,
     method,
-    { mode = 'replace', simulateFailure = false } = {},
+    { mode = 'replace', simulateFailure = false, password } = {},
   ) => {
     try {
       const res = await apiRegister(
@@ -609,6 +609,7 @@ export function AppDataProvider({ children }) {
         mode.toUpperCase(),
         METHOD_CODE[method] || method,
         simulateFailure,
+        password,
       )
       setData((curr) => ({
         ...curr,

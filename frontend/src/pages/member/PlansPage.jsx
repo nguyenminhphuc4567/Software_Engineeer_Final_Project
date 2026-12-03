@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMembership } from '../../context/MembershipContext'
 import { useAppData } from '../../context/AppDataContext'
+import { useAuth } from '../../context/AuthContext'
 import { api } from '../../services/http'
 import { fmtDate, toDateStr, addDays } from '../../utils/datetime'
 import LoadingState from '../../components/LoadingState'
@@ -15,22 +16,12 @@ const STATUS_BADGE = {
   CANCELLED: 'badge-cancelled',
 }
 
-// Thanh toán chưa tích hợp cổng thật: ghi nhận thủ công tại quầy hoặc giả lập (SRS mục 2.2)
+// Chỉ còn thanh toán tiền mặt tại quầy: hội viên tạo hóa đơn chờ thu, Staff xác nhận đã thu thì gói mới kích hoạt
 const PAYMENT_METHODS = [
   {
     id: 'CASH',
     label: 'Tiền mặt tại quầy',
-    hint: 'Thanh toán trực tiếp tại quầy lễ tân, nhân viên ghi nhận giao dịch.',
-  },
-  {
-    id: 'TRANSFER',
-    label: 'Chuyển khoản ngân hàng',
-    hint: 'Chuyển khoản theo thông tin quầy cung cấp, ghi nhận thủ công.',
-  },
-  {
-    id: 'SIMULATED',
-    label: 'Thẻ / Ví điện tử (giả lập)',
-    hint: 'Mô phỏng thanh toán trực tuyến, chưa kết nối cổng thanh toán thật.',
+    hint: 'Thanh toán trực tiếp tại quầy lễ tân, nhân viên xác nhận đã thu thì gói được kích hoạt.',
   },
 ]
 
@@ -48,7 +39,22 @@ const PRICE_QUERY = {
   over3m: { minPrice: 3000000.01 },
 }
 
-const METHOD_LABEL = Object.fromEntries(PAYMENT_METHODS.map((m) => [m.id, m.label]))
+// Giữ nhãn các phương thức cũ để hóa đơn đã tạo trước đây vẫn hiển thị đúng
+const METHOD_LABEL = {
+  CASH: 'Tiền mặt tại quầy',
+  TRANSFER: 'Chuyển khoản ngân hàng',
+  SIMULATED: 'Thẻ / Ví điện tử (giả lập)',
+}
+
+// Icon ổ khóa vẽ bằng SVG (không dùng emoji)
+function LockIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }}>
+      <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
 
 const durationLabel = (days) =>
   days % 365 === 0
@@ -73,6 +79,7 @@ function getPerks(plan) {
 export default function PlansPage() {
   const { membership, state: mState, error: mError, refresh } = useMembership()
   const { registerMembership } = useAppData()
+  const { user } = useAuth()
   const [filterDuration, setFilterDuration] = useState('ALL')
   const [filterPrice, setFilterPrice] = useState('ALL')
   const [plans, setPlans] = useState([])
@@ -84,8 +91,11 @@ export default function PlansPage() {
   const [reloadKey, setReloadKey] = useState(0)
   const [selectedPlan, setSelectedPlan] = useState(null)
   const [step, setStep] = useState('detail') // detail | checkout | success
-  const [method, setMethod] = useState(PAYMENT_METHODS[0].id)
-  const [simulateFail, _setSimulateFail] = useState(false)
+  const method = PAYMENT_METHODS[0].id
+  // Popup xác nhận thanh toán bằng mật khẩu hội viên (giống popup thu tiền của Staff)
+  const [payConfirmOpen, setPayConfirmOpen] = useState(false)
+  const [payPassword, setPayPassword] = useState('')
+  const [payError, setPayError] = useState('')
   const [mode, setMode] = useState('EXTEND') // EXTEND | REPLACE (khi đang có gói ACTIVE)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -133,12 +143,26 @@ export default function PlansPage() {
   const openPlan = (plan) => {
     setSelectedPlan(plan)
     setStep('detail')
-    setMethod(PAYMENT_METHODS[0].id)
     setMode('EXTEND')
+    setPayConfirmOpen(false)
+    setPayPassword('')
+    setPayError('')
     setError('')
     setResult(null)
   }
-  const closeModal = () => setSelectedPlan(null)
+  const closeModal = () => {
+    setSelectedPlan(null)
+    setPayConfirmOpen(false)
+    setPayPassword('')
+    setPayError('')
+  }
+
+  const openPayConfirm = () => {
+    setError('')
+    setPayError('')
+    setPayPassword('')
+    setPayConfirmOpen(true)
+  }
 
   // Xem trước hóa đơn tạm tính (FR-07). Chỉ để hiển thị: ngày và số buổi chính thức do server tính khi đăng ký
   const preview = (plan) => {
@@ -151,19 +175,27 @@ export default function PlansPage() {
     }
   }
 
-  const confirmPayment = async () => {
+  // Mật khẩu chỉ nằm trong state của popup và được gửi lên server để xác minh; xóa ngay sau khi gửi
+  const confirmPayment = async (e) => {
+    if (e) e.preventDefault()
     if (submitting) return
+    if (!payPassword.trim()) {
+      setPayError('Vui lòng nhập mật khẩu tài khoản của bạn để xác nhận thanh toán.')
+      return
+    }
     setSubmitting(true)
-    setError('')
+    setPayError('')
     const res = await registerMembership(selectedPlan.id, method, {
       mode: hasActive ? mode : 'REPLACE',
-      simulateFailure: method === 'SIMULATED' ? simulateFail : false,
+      password: payPassword,
     })
     setSubmitting(false)
     if (!res.ok) {
-      setError(res.message)
+      setPayError(res.message || 'Mật khẩu không chính xác hoặc lỗi hệ thống.')
       return
     }
+    setPayPassword('')
+    setPayConfirmOpen(false)
     setResult(res)
     setStep('success')
   }
@@ -463,25 +495,9 @@ export default function PlansPage() {
                     )}
 
                     <h4 className="mt-5 text-sm font-bold text-white">Phương thức thanh toán</h4>
-                    <div className="mt-2 space-y-2">
-                      {PAYMENT_METHODS.map((m) => (
-                        <label
-                          key={m.id}
-                          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition ${method === m.id ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-700 hover:border-slate-500'}`}
-                        >
-                          <input
-                            type="radio"
-                            name="method"
-                            style={{ width: 'auto', marginTop: 3 }}
-                            checked={method === m.id}
-                            onChange={() => setMethod(m.id)}
-                          />
-                          <span>
-                            <strong className="text-white">{m.label}</strong>
-                            <span className="block text-sm text-slate-400">{m.hint}</span>
-                          </span>
-                        </label>
-                      ))}
+                    <div className="mt-2 rounded-xl border border-emerald-500 bg-emerald-500/10 p-3 text-sm">
+                      <strong className="text-white">{PAYMENT_METHODS[0].label}</strong>
+                      <span className="block text-sm text-slate-400">{PAYMENT_METHODS[0].hint}</span>
                     </div>
 
                     <h4 className="mt-5 text-sm font-bold text-white">Hóa đơn tạm tính</h4>
@@ -524,11 +540,123 @@ export default function PlansPage() {
                       <button
                         className="btn-primary flex-1"
                         disabled={submitting}
-                        onClick={confirmPayment}
+                        onClick={openPayConfirm}
                       >
-                        {submitting ? 'Đang xử lý…' : 'Thanh toán & Xác nhận'}
+                        Thanh toán & Xác nhận
                       </button>
                     </div>
+
+                    {/* Popup xác nhận thanh toán bằng mật khẩu hội viên */}
+                    {payConfirmOpen && (
+                      <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+                        <div
+                          className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl"
+                          role="dialog"
+                          aria-modal="true"
+                          aria-labelledby="member-pay-confirm-title"
+                        >
+                          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                            <h3 id="member-pay-confirm-title" className="text-lg font-bold text-white">
+                              Xác nhận thanh toán
+                            </h3>
+                            <span className="rounded border border-emerald-500/30 bg-emerald-500/20 px-2.5 py-1 font-mono-code text-xs font-bold text-emerald-300">
+                              {hasActive && mode === 'EXTEND' ? 'Gia hạn' : 'Đăng ký mới'}
+                            </span>
+                          </div>
+
+                          <div className="mt-4 space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 text-sm text-slate-300">
+                            <div className="flex justify-between">
+                              <span className="text-slate-400">Hội viên:</span>
+                              <strong className="text-white">{user?.fullName || user?.email || 'Hội viên'}</strong>
+                            </div>
+                            {user?.phone && (
+                              <div className="flex justify-between">
+                                <span className="text-slate-400">Số điện thoại:</span>
+                                <span className="font-mono-code text-slate-200">{user.phone}</span>
+                              </div>
+                            )}
+                            <div className="flex justify-between">
+                              <span className="text-slate-400">Gói tập:</span>
+                              <span className="font-medium text-white">{selectedPlan.name}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-slate-400">Hiệu lực đến:</span>
+                              <span className="text-white">{fmtDate(p.endDate)}</span>
+                            </div>
+                            <div className="flex justify-between border-t border-slate-800/80 pt-2">
+                              <span className="text-slate-400">Số tiền cần thanh toán:</span>
+                              <strong className="font-mono-code text-base text-emerald-400">
+                                {money(selectedPlan.price)}
+                              </strong>
+                            </div>
+                            <div className="flex justify-between text-xs text-slate-400">
+                              <span>Phương thức:</span>
+                              <span>{PAYMENT_METHODS[0].label}</span>
+                            </div>
+                          </div>
+
+                          <form onSubmit={confirmPayment} className="mt-4">
+                            <label
+                              htmlFor="member-pay-password"
+                              className="mb-1.5 block font-mono-code text-xs font-semibold uppercase tracking-wider text-slate-300"
+                            >
+                              Mật khẩu tài khoản hội viên <span className="text-rose-400">*</span>
+                            </label>
+                            <input
+                              id="member-pay-password"
+                              type="password"
+                              autoFocus
+                              autoComplete="current-password"
+                              required
+                              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                              placeholder="Nhập mật khẩu tài khoản của bạn để xác thực..."
+                              value={payPassword}
+                              onChange={(ev) => {
+                                setPayPassword(ev.target.value)
+                                setPayError('')
+                              }}
+                            />
+                            <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-slate-400">
+                              <LockIcon />
+                              <span>
+                                Hệ thống tạo hóa đơn chờ thu. Gói được kích hoạt sau khi bạn thanh toán tại quầy và nhân viên xác nhận đã thu.
+                              </span>
+                            </p>
+
+                            {payError && (
+                              <div
+                                role="alert"
+                                className="mt-3 rounded-xl border border-rose-500/30 bg-rose-950/50 p-3 text-xs leading-relaxed text-rose-300"
+                              >
+                                {payError}
+                              </div>
+                            )}
+
+                            <div className="mt-6 flex justify-end gap-3">
+                              <button
+                                type="button"
+                                className="btn-secondary px-4 py-2 text-sm"
+                                disabled={submitting}
+                                onClick={() => {
+                                  setPayConfirmOpen(false)
+                                  setPayPassword('')
+                                  setPayError('')
+                                }}
+                              >
+                                Hủy bỏ
+                              </button>
+                              <button
+                                type="submit"
+                                className="btn-primary px-4 py-2 text-sm font-medium"
+                                disabled={submitting || !payPassword.trim()}
+                              >
+                                {submitting ? 'Đang xác thực…' : 'Xác nhận thanh toán'}
+                              </button>
+                            </div>
+                          </form>
+                        </div>
+                      </div>
+                    )}
                   </>
                 )
               })()}
@@ -536,11 +664,24 @@ export default function PlansPage() {
             {step === 'success' && result && (
               <div className="text-center">
                 <div className="text-5xl text-emerald-400">✓</div>
-                <h3 className="mt-2 text-xl font-bold text-white">Đăng ký thành công!</h3>
-                <p className="mt-2 text-sm text-slate-300">
-                  {result.extended ? 'Đã gia hạn' : 'Đã kích hoạt'}{' '}
-                  <strong className="text-white">{result.membership.planName}</strong>.
-                </p>
+                {result.purchase.status === 'PENDING' ? (
+                  <>
+                    <h3 className="mt-2 text-xl font-bold text-white">Đã tạo hóa đơn chờ thanh toán</h3>
+                    <p className="mt-2 text-sm text-slate-300">
+                      Vui lòng thanh toán tại quầy lễ tân. Gói{' '}
+                      <strong className="text-white">{selectedPlan.name}</strong> sẽ được{' '}
+                      {result.extended ? 'gia hạn' : 'kích hoạt'} ngay khi nhân viên xác nhận đã thu.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="mt-2 text-xl font-bold text-white">Đăng ký thành công!</h3>
+                    <p className="mt-2 text-sm text-slate-300">
+                      {result.extended ? 'Đã gia hạn' : 'Đã kích hoạt'}{' '}
+                      <strong className="text-white">{result.membership.planName}</strong>.
+                    </p>
+                  </>
+                )}
                 <div className="mt-4 rounded-xl border border-slate-700 bg-slate-950 p-4 text-left text-sm">
                   {[
                     ['Mã giao dịch', result.purchase.code],

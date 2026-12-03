@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +18,7 @@ import com.fitness.fitness_backend.dto.response.PlanDto;
 import com.fitness.fitness_backend.dto.response.PurchaseDto;
 import com.fitness.fitness_backend.dto.response.RegisterMembershipResponse;
 import com.fitness.fitness_backend.exception.ApiException;
+import com.fitness.fitness_backend.repository.jdbc.AccountJdbcRepository;
 import com.fitness.fitness_backend.repository.jdbc.MembershipJdbcRepository;
 import com.fitness.fitness_backend.repository.jdbc.MembershipJdbcRepository.InvoiceRow;
 import com.fitness.fitness_backend.repository.jdbc.MembershipJdbcRepository.Row;
@@ -29,19 +31,54 @@ public class MembershipService {
 
 	private static final Set<String> METHODS = Set.of("CASH", "TRANSFER", "SIMULATED");
 
+	/** Phương thức hội viên được tự chọn qua API: chỉ còn tiền mặt tại quầy. */
+	private static final Set<String> MEMBER_METHODS = Set.of("CASH");
+
 	private final MembershipJdbcRepository memberships;
 
 	private final PlanJdbcRepository plans;
 
 	private final Clock clock;
 	private final PaymentGateway paymentGateway;
+	private final AccountJdbcRepository accounts;
+	private final PasswordEncoder passwordEncoder;
 
 	public MembershipService(MembershipJdbcRepository memberships, PlanJdbcRepository plans, Clock clock,
-			PaymentGateway paymentGateway) {
+			PaymentGateway paymentGateway, AccountJdbcRepository accounts, PasswordEncoder passwordEncoder) {
 		this.memberships = memberships;
 		this.plans = plans;
 		this.clock = clock;
 		this.paymentGateway = paymentGateway;
+		this.accounts = accounts;
+		this.passwordEncoder = passwordEncoder;
+	}
+
+	/**
+	 * Hội viên tự đăng ký qua API: bắt buộc nhập đúng mật khẩu của chính tài khoản đang đăng nhập
+	 * và chỉ được chọn tiền mặt tại quầy. Sai mật khẩu thì không tạo hóa đơn nào.
+	 */
+	@Transactional
+	public RegisterMembershipResponse registerByMember(long memberId, RegisterMembershipRequest req) {
+		if (req == null) {
+			throw ApiException.badRequest("Thiếu dữ liệu đăng ký gói.", Map.of());
+		}
+		String password = req.password();
+		if (password == null || password.isBlank()) {
+			throw ApiException.badRequest("Vui lòng nhập mật khẩu để xác nhận thanh toán.",
+					Map.of("password", "Mật khẩu không được để trống."));
+		}
+		String method = req.paymentMethod() == null ? "" : req.paymentMethod().trim().toUpperCase(java.util.Locale.ROOT);
+		if (!MEMBER_METHODS.contains(method)) {
+			throw ApiException.badRequest("Hiện chỉ hỗ trợ thanh toán tiền mặt tại quầy.",
+					Map.of("paymentMethod", "Phương thức thanh toán không còn được hỗ trợ."));
+		}
+		var account = accounts.findById(memberId)
+				.orElseThrow(() -> ApiException.unauthorized("Tài khoản hội viên không hợp lệ."));
+		if (!passwordEncoder.matches(password, account.passwordHash())) {
+			throw ApiException.badRequest("Mật khẩu xác nhận không chính xác. Chưa tạo hóa đơn.",
+					Map.of("password", "Mật khẩu không chính xác."));
+		}
+		return register(memberId, new RegisterMembershipRequest(req.planId(), method, req.mode(), false, null));
 	}
 
 	/** Gói hiện tại (ACTIVE) hoặc gói gần nhất để hiển thị Hết hạn/Đã hủy. Rỗng nếu chưa từng đăng ký. */

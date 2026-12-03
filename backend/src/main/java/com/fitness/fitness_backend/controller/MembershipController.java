@@ -35,11 +35,11 @@ public class MembershipController {
 				.orElseGet(() -> ResponseEntity.noContent().build());
 	}
 
-	/** UC-05 */
+	/** UC-05: hội viên xác nhận bằng mật khẩu của chính mình; chỉ nhận tiền mặt tại quầy. */
 	@PostMapping
 	public ResponseEntity<RegisterMembershipResponse> register(@RequestBody RegisterMembershipRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED)
-				.body(memberships.register(CurrentUser.requireRole("MEMBER").accountId(), request));
+				.body(memberships.registerByMember(CurrentUser.requireRole("MEMBER").accountId(), request));
 	}
 
 	@GetMapping("/purchases")

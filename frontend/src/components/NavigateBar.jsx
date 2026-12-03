@@ -118,8 +118,12 @@ function NavigateBar() {
             HLV <strong>{profileName}</strong>
           </span>
         ) : (
-          <span className="nav-session-badge">
-            PT: <strong>{membership?.remainingSessions ?? 0}</strong> buổi còn lại
+          <span className="nav-session-badge" style={{ color: '#45413a' }}>
+            PT:{' '}
+            <strong style={{ color: '#18181b', fontWeight: 800 }}>
+              {membership?.remainingSessions ?? 0}
+            </strong>{' '}
+            buổi còn lại
           </span>
         )}
         <button onClick={handleLogout} className="btn-logout" title="Đăng xuất">

@@ -139,6 +139,8 @@ export default function StaffDashboard() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [confirmError, setConfirmError] = useState('')
   const [paymentActionLoading, setPaymentActionLoading] = useState(false)
+  // Popup thông báo thu tiền thành công (thay cho alert của trình duyệt)
+  const [paymentSuccess, setPaymentSuccess] = useState(null)
 
   const loadPayments = useCallback(async () => {
     setLoadingPayments(true)
@@ -175,7 +177,12 @@ export default function StaffDashboard() {
     setConfirmError('')
     try {
       await api.confirmStaffPayment(confirmModal.id, confirmPassword)
-      alert(`Đã xác nhận thu tiền thành công cho hóa đơn ${confirmModal.code}! Gói tập đã được kích hoạt.`)
+      setPaymentSuccess({
+        code: confirmModal.code,
+        memberName: confirmModal.memberName,
+        planName: confirmModal.planName,
+        amount: confirmModal.amount,
+      })
       setConfirmModal(null)
       setConfirmPassword('')
       await loadPayments()
@@ -1073,6 +1080,80 @@ export default function StaffDashboard() {
                           {paymentActionLoading ? 'Đang xử lý…' : 'Xác nhận hoàn tiền'}
                         </button>
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Popup thu tiền thành công: dấu tick xanh vẽ bằng SVG, không dùng emoji */}
+                {paymentSuccess && (
+                  <div
+                    className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+                    onMouseDown={(e) => {
+                      if (e.target === e.currentTarget) setPaymentSuccess(null)
+                    }}
+                  >
+                    <div
+                      className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-6 text-center shadow-2xl"
+                      role="alertdialog"
+                      aria-modal="true"
+                      aria-labelledby="payment-success-title"
+                    >
+                      <svg
+                        width="72"
+                        height="72"
+                        viewBox="0 0 72 72"
+                        aria-hidden="true"
+                        style={{ display: 'block', margin: '0 auto' }}
+                      >
+                        <circle cx="36" cy="36" r="34" fill="#dcfce7" />
+                        <circle cx="36" cy="36" r="26" fill="#16a34a" />
+                        <path
+                          d="M24 37.5l8 8 16-17"
+                          fill="none"
+                          stroke="#ffffff"
+                          strokeWidth="5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                      <h3
+                        id="payment-success-title"
+                        className="mt-4 text-lg font-bold"
+                        style={{ color: '#18181b' }}
+                      >
+                        Thu tiền thành công
+                      </h3>
+                      <p className="mt-1 text-sm" style={{ color: '#52525b' }}>
+                        Hóa đơn{' '}
+                        <strong className="font-mono-code" style={{ color: '#18181b' }}>
+                          {paymentSuccess.code}
+                        </strong>{' '}
+                        đã được ghi nhận. Gói tập đã được kích hoạt.
+                      </p>
+                      <div className="mt-4 space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 text-left text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Hội viên:</span>
+                          <strong className="text-white">{paymentSuccess.memberName}</strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Gói tập:</span>
+                          <span className="text-white">{paymentSuccess.planName}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Số tiền đã thu:</span>
+                          <strong className="font-mono-code" style={{ color: '#16a34a' }}>
+                            {money(paymentSuccess.amount)}
+                          </strong>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        autoFocus
+                        className="btn-primary mt-6 w-full py-2 text-sm font-medium"
+                        onClick={() => setPaymentSuccess(null)}
+                      >
+                        Đóng
+                      </button>
                     </div>
                   </div>
                 )}
