@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useAppData, CURRENT_MEMBER } from '../context/AppDataContext'
+import { useMembership, EMPTY_MEMBERSHIP } from '../context/MembershipContext'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../services/http'
 import ProfileAvatar from './ProfileAvatar'
