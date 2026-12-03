@@ -100,6 +100,10 @@ export default function AdminDashboard() {
   const [payrollRecords, setPayrollRecords] = useState([])
   const [staffAccounts, setStaffAccounts] = useState([])
   const [plans, setPlans] = useState([])
+  const [members, setMembers] = useState([])
+  const [memberQuery, setMemberQuery] = useState('')
+  const [memberToDelete, setMemberToDelete] = useState(null)
+  const [deletingMember, setDeletingMember] = useState(false)
 
   // Forms and Modals
   const [accountForm, setAccountForm] = useState(emptyAccount)
@@ -121,12 +125,16 @@ export default function AdminDashboard() {
   const loadAllData = useCallback(
     async (targetMonth = month) => {
       try {
-        const [empRes, staffRes, payRes, planRes] = await Promise.allSettled([
+        const [empRes, staffRes, payRes, planRes, memberRes] = await Promise.allSettled([
           api.adminEmployees(),
           api.adminStaff(),
           api.adminPayroll(targetMonth),
           api.adminPlans(),
+          api.adminMembers(),
         ])
+        if (memberRes.status === 'fulfilled' && Array.isArray(memberRes.value)) {
+          setMembers(memberRes.value)
+        }
 
         if (empRes.status === 'fulfilled' && Array.isArray(empRes.value)) {
           setEmployees(empRes.value)
@@ -330,8 +338,14 @@ export default function AdminDashboard() {
     e.preventDefault()
     try {
       if (accountForm.id) {
-        await api.updateAdminStaffPermissions(accountForm.id, accountForm.permissions)
-        notify('Đã cập nhật quyền tài khoản Staff.')
+        await api.updateAdminStaff(accountForm.id, {
+          fullName: accountForm.name.trim(),
+          email: accountForm.email.trim().toLowerCase(),
+          phone: (accountForm.phone || '').trim(),
+          title: (accountForm.title || 'Nhân viên vận hành').trim(),
+          permissions: accountForm.permissions,
+        })
+        notify('Đã cập nhật thông tin và quyền tài khoản Staff.')
       } else {
         await api.createAdminStaff({
           fullName: accountForm.name,
@@ -391,6 +405,40 @@ export default function AdminDashboard() {
       notify(err.message || 'Không thể cập nhật trạng thái tài khoản.')
     }
   }
+
+  // Xử lý Hội viên
+  const reloadMembers = async () => {
+    try {
+      const res = await api.adminMembers()
+      if (Array.isArray(res)) setMembers(res)
+    } catch (err) {
+      notify(err.message || 'Không thể tải danh sách hội viên.')
+    }
+  }
+
+  const confirmDeleteMember = async () => {
+    if (!memberToDelete) return
+    setDeletingMember(true)
+    try {
+      const res = await api.deleteAdminMember(memberToDelete.id)
+      setMembers((old) => old.filter((m) => m.id !== memberToDelete.id))
+      notify(res?.message || `Đã xóa hội viên ${memberToDelete.name}.`)
+      setMemberToDelete(null)
+    } catch (err) {
+      notify(err.message || 'Không thể xóa hội viên.')
+      reloadMembers()
+    } finally {
+      setDeletingMember(false)
+    }
+  }
+
+  const filteredMembers = members.filter((m) => {
+    const q = memberQuery.trim().toLowerCase()
+    if (!q) return true
+    return [m.name, m.email, m.phone, String(m.id)].some((v) =>
+      String(v || '').toLowerCase().includes(q),
+    )
+  })
 
   // Xử lý Bảng lương
   const getDraft = (row) =>
@@ -560,6 +608,7 @@ export default function AdminDashboard() {
           ['payroll', 'Lương & chấm công'],
           ['accounts', 'Tài khoản Staff'],
           ['pt-accounts', 'Tài khoản PT'],
+          ['members', 'Hội viên'],
           ['plans', 'Gói Membership'],
         ].map(([key, label]) => (
           <button
@@ -1037,12 +1086,98 @@ export default function AdminDashboard() {
                     <td className="px-5 py-4">
                       <div className="flex gap-2">
                         <button className={secondary} onClick={() => openAccount(x)}>
-                          Sửa quyền
+                          Sửa
                         </button>
                         <button className={secondary} onClick={() => toggleAccountStatus(x)}>
                           {x.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
                         </button>
                       </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* TAB HỘI VIÊN */}
+      {tab === 'members' && (
+        <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/90 shadow-xl">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 p-5">
+            <div>
+              <h3 className="text-xl font-bold text-white">Quản lý hội viên</h3>
+              <p className="mt-1 text-sm text-slate-400">
+                Xem danh sách và xóa tài khoản hội viên. Hội viên đã có giao dịch sẽ được ẩn
+                và khóa đăng nhập, lịch sử thanh toán vẫn được giữ lại.
+              </p>
+            </div>
+            <input
+              className={`${input} max-w-xs`}
+              placeholder="Tìm theo tên, email, SĐT, ID..."
+              value={memberQuery}
+              onChange={(e) => setMemberQuery(e.target.value)}
+            />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[800px] text-left text-sm">
+              <thead className="bg-slate-950/80 text-sm uppercase tracking-wide text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th className="px-5 py-3">Họ tên & ID</th>
+                  <th className="px-4 py-3">Email / ĐT</th>
+                  <th className="px-4 py-3">Ngày tham gia</th>
+                  <th className="px-4 py-3">Trạng thái</th>
+                  <th className="px-5 py-3">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredMembers.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-5 py-10 text-center text-slate-400">
+                      {members.length === 0
+                        ? 'Chưa có hội viên nào.'
+                        : 'Không tìm thấy hội viên phù hợp.'}
+                    </td>
+                  </tr>
+                )}
+                {filteredMembers.map((m) => (
+                  <tr
+                    key={m.id}
+                    className="border-t border-slate-800/60 hover:bg-slate-800/30 transition"
+                  >
+                    <td className="px-5 py-4">
+                      <p className="font-semibold text-white">{m.name}</p>
+                      <p className="text-sm font-mono text-slate-400">{m.id}</p>
+                    </td>
+                    <td className="px-4 py-4">
+                      <p className="text-slate-200">{m.email}</p>
+                      <p className="text-sm text-slate-400">{m.phone || '—'}</p>
+                    </td>
+                    <td className="px-4 py-4 text-slate-300">{m.joinedAt || '—'}</td>
+                    <td className="px-4 py-4">
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-sm font-semibold ${
+                          m.status === 'ACTIVE'
+                            ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                            : m.status === 'LOCKED'
+                              ? 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
+                              : 'border border-amber-500/30 bg-amber-500/10 text-amber-400'
+                        }`}
+                      >
+                        {m.status === 'ACTIVE'
+                          ? 'Hoạt động'
+                          : m.status === 'LOCKED'
+                            ? 'Đã khóa'
+                            : 'Chờ xác thực'}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <button
+                        className={`${button} border border-rose-500/40 bg-rose-500/10 text-rose-500 hover:bg-rose-500/20`}
+                        onClick={() => setMemberToDelete(m)}
+                      >
+                        Xóa
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -1505,7 +1640,9 @@ export default function AdminDashboard() {
                   {accountForm.id ? 'Cập nhật tài khoản Staff' : 'Tạo tài khoản Staff'}
                 </h3>
                 <p className="mt-1 text-sm text-slate-400">
-                  Cấp quyền truy cập các phân hệ nghiệp vụ.
+                  {accountForm.id
+                    ? 'Sửa họ tên, chức danh, email, số điện thoại và quyền nghiệp vụ.'
+                    : 'Cấp quyền truy cập các phân hệ nghiệp vụ.'}
                 </p>
               </div>
               <button
@@ -1549,6 +1686,8 @@ export default function AdminDashboard() {
               <label className="text-sm font-semibold text-slate-300">
                 Số điện thoại
                 <input
+                  required={Boolean(accountForm.id)}
+                  maxLength={20}
                   className={`${input} mt-1`}
                   value={accountForm.phone || ''}
                   onChange={(e) => setAccountForm({ ...accountForm, phone: e.target.value })}
@@ -1595,6 +1734,46 @@ export default function AdminDashboard() {
               <button className={primary}>Lưu tài khoản</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* MODAL XÁC NHẬN XÓA HỘI VIÊN */}
+      {memberToDelete && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 backdrop-blur-sm p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-member-title"
+            className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl"
+          >
+            <h3 id="delete-member-title" className="text-xl font-bold text-white">
+              Xóa hội viên?
+            </h3>
+            <p className="mt-2 text-sm text-slate-400">
+              Bạn sắp xóa tài khoản{' '}
+              <span className="font-semibold text-white">{memberToDelete.name}</span> (
+              {memberToDelete.email}). Hội viên sẽ không thể đăng nhập nữa. Gói tập đang hoạt động
+              và các lịch PT chưa diễn ra sẽ bị hủy. Thao tác này không thể hoàn tác.
+            </p>
+            <div className="mt-6 flex justify-end gap-2 border-t border-slate-800 pt-4">
+              <button
+                type="button"
+                className={secondary}
+                disabled={deletingMember}
+                onClick={() => setMemberToDelete(null)}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={deletingMember}
+                onClick={confirmDeleteMember}
+                className={`${button} bg-rose-600 text-white hover:bg-rose-500 disabled:opacity-50`}
+              >
+                {deletingMember ? 'Đang xóa...' : 'Xóa hội viên'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

@@ -89,7 +89,7 @@ public class StaffOperationService {
 			       COALESCE(mp.full_name, 'Hội viên FitHub') AS full_name
 			FROM account a
 			LEFT JOIN member_profile mp ON mp.account_id = a.id
-			WHERE a.role = 'MEMBER'
+			WHERE a.role = 'MEMBER' AND a.status <> 'DELETED'
 			ORDER BY a.id DESC
 		""";
 
@@ -128,8 +128,13 @@ public class StaffOperationService {
 	@Transactional
 	public void updateMemberStatus(Long memberId, String status) {
 		User member = userRepository.findById(memberId)
+				.filter(u -> "MEMBER".equals(u.getRole()) && !"DELETED".equals(u.getStatus()))
 				.orElseThrow(() -> ApiException.notFound("Không tìm thấy hội viên id: " + memberId));
-		member.setStatus(status);
+		String next = status == null ? "" : status.trim().toUpperCase();
+		if (!"ACTIVE".equals(next) && !"LOCKED".equals(next)) {
+			throw ApiException.badRequest("Trạng thái chỉ có thể là ACTIVE hoặc LOCKED", java.util.Map.of());
+		}
+		member.setStatus(next);
 		userRepository.save(member);
 	}
 

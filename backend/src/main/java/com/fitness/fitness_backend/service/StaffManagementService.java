@@ -126,6 +126,76 @@ public class StaffManagementService {
     }
 
     @Transactional
+    public StaffAccountDto updateStaff(Long staffId, UpdateStaffRequest request) {
+        User user = userRepository.findById(staffId)
+                .filter(u -> "STAFF".equalsIgnoreCase(u.getRole()))
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy tài khoản nhân viên"));
+
+        String email = request.email().trim().toLowerCase();
+        String phone = request.phone().trim();
+
+        userRepository.findByEmail(email)
+                .filter(other -> !other.getId().equals(staffId))
+                .ifPresent(other -> {
+                    throw ApiException.badRequest("Email đã tồn tại trong hệ thống",
+                            java.util.Map.of("email", "Email đã được tài khoản khác sử dụng"));
+                });
+        userRepository.findByPhone(phone)
+                .filter(other -> !other.getId().equals(staffId))
+                .ifPresent(other -> {
+                    throw ApiException.badRequest("Số điện thoại đã tồn tại trong hệ thống",
+                            java.util.Map.of("phone", "Số điện thoại đã được tài khoản khác sử dụng"));
+                });
+
+        user.setEmail(email);
+        user.setPhone(phone);
+        userRepository.save(user);
+
+        StaffProfile profile = staffProfileRepository.findById(staffId).orElse(null);
+        if (profile == null) {
+            profile = StaffProfile.builder()
+                    .account(user)
+                    .fullName(request.fullName().trim())
+                    .title(request.title().trim())
+                    .build();
+        } else {
+            profile.setFullName(request.fullName().trim());
+            profile.setTitle(request.title().trim());
+        }
+        staffProfileRepository.save(profile);
+
+        List<String> savedPerms;
+        if (request.permissions() != null) {
+            staffPermissionRepository.deleteByAccountId(staffId);
+            savedPerms = new ArrayList<>();
+            for (String code : request.permissions()) {
+                String normalized = code.toLowerCase().trim();
+                if (normalized.isEmpty() || savedPerms.contains(normalized)) continue;
+                staffPermissionRepository.save(StaffPermissionEntity.builder()
+                        .accountId(staffId)
+                        .permissionCode(normalized)
+                        .build());
+                savedPerms.add(normalized);
+            }
+        } else {
+            savedPerms = staffPermissionRepository.findByAccountId(staffId).stream()
+                    .map(StaffPermissionEntity::getPermissionCode)
+                    .collect(Collectors.toList());
+        }
+
+        return new StaffAccountDto(
+                user.getId(),
+                profile.getFullName(),
+                user.getEmail(),
+                user.getPhone(),
+                profile.getTitle(),
+                user.getStatus(),
+                profile.getJoinedDate(),
+                savedPerms
+        );
+    }
+
+    @Transactional
     public StaffAccountDto updatePermissions(Long staffId, UpdateStaffPermissionsRequest request) {
         User user = userRepository.findById(staffId)
                 .orElseThrow(() -> ApiException.notFound("Không tìm thấy tài khoản nhân viên"));

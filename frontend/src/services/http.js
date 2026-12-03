@@ -228,6 +228,9 @@ export const api = {
     request('PUT', `/api/admin/staff/${id}/status`, { body: { status } }),
   updateAdminStaffPermissions: (id, permissions) =>
     request('PUT', `/api/admin/staff/${id}/permissions`, { body: { permissions } }),
+  updateAdminStaff: (id, body) => request('PUT', `/api/admin/staff/${id}`, { body }),
+  adminMembers: () => request('GET', '/api/staff/members'),
+  deleteAdminMember: (id) => request('DELETE', `/api/admin/members/${id}`),
   // --- THANH TOÁN & HÓA ĐƠN (MỨC 1) ---
   staffPayments: (status) =>
     request('GET', '/api/staff/payments', { query: status ? { status } : {} }),

@@ -36,6 +36,13 @@ public class StaffManagementController {
         return ResponseEntity.ok(staffManagementService.updateStatus(id, request));
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<StaffAccountDto> updateStaff(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateStaffRequest request) {
+        return ResponseEntity.ok(staffManagementService.updateStaff(id, request));
+    }
+
     @PutMapping("/{id}/permissions")
     public ResponseEntity<StaffAccountDto> updatePermissions(
             @PathVariable Long id,
