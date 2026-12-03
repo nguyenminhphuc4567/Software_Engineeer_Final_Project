@@ -231,7 +231,7 @@ export const api = {
   // --- THANH TOÁN & HÓA ĐƠN (MỨC 1) ---
   staffPayments: (status) =>
     request('GET', '/api/staff/payments', { query: status ? { status } : {} }),
-  confirmStaffPayment: (invoiceId) => request('PUT', `/api/staff/payments/${invoiceId}/confirm`),
+  confirmStaffPayment: (invoiceId, password) => request('PUT', `/api/staff/payments/${invoiceId}/confirm`, { body: { password } }),
   refundStaffPayment: (invoiceId, reason) =>
     request('PUT', `/api/staff/payments/${invoiceId}/refund`, { body: { reason } }),
 }

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.fitness.fitness_backend.dto.request.ConfirmStaffPaymentRequest;
 import com.fitness.fitness_backend.dto.response.StaffPaymentDto;
 import com.fitness.fitness_backend.service.StaffPaymentService;
 
@@ -34,8 +35,11 @@ public class StaffPaymentController {
 
 	@PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_PLANS')")
 	@PutMapping("/{id}/confirm")
-	public ResponseEntity<StaffPaymentDto> confirmPayment(@PathVariable Long id) {
-		return ResponseEntity.ok(staffPaymentService.confirmPayment(id));
+	public ResponseEntity<StaffPaymentDto> confirmPayment(
+			@PathVariable Long id,
+			@RequestBody(required = false) ConfirmStaffPaymentRequest request) {
+		String password = request != null ? request.password() : null;
+		return ResponseEntity.ok(staffPaymentService.confirmPaymentWithPassword(id, password));
 	}
 
 	@PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_PLANS')")

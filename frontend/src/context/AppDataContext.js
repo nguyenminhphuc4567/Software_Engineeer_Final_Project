@@ -268,14 +268,10 @@ export function AppDataProvider({ children }) {
 
   const { bookings, scheduleOverrides } = data
   const { legacy: apiMembership, register: apiRegister, purchases: apiPurchases } = useMembership()
-  const sessionDelta = (data.sessionDeltas || {})[CURRENT_MEMBER.id] || 0
-  // Gói và ngày hiệu lực do server quyết định; lượt PT trừ cục bộ của luồng đặt lịch demo cộng thêm vào
+  // Gói, ngày hiệu lực và số buổi PT do server quyết định (không tự tính qua sessionDelta)
   const membership = {
     ...apiMembership,
-    remainingSessions: Math.max(
-      0,
-      Math.min(apiMembership.totalSessions, apiMembership.remainingSessions + sessionDelta),
-    ),
+    remainingSessions: apiMembership.remainingSessions,
   }
   const profileAvatars = data.profileAvatars || {}
   const members = data.members || DEFAULT_MEMBERS

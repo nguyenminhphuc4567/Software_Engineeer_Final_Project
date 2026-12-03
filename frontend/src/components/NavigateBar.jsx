@@ -9,14 +9,23 @@ import ClayNavIcon from './ClayNavIcon'
 function NavigateBar() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { membership } = useAppData()
+  const { membership: memberMembership, refresh: refreshMembership } = useMembership()
+  const membership = memberMembership || EMPTY_MEMBERSHIP
   const { user, logout } = useAuth()
 
   const role = user?.role || 'MEMBER' // role lấy từ phiên đã xác thực với server
   const [pendingCount, setPendingCount] = useState(0)
   const profileName =
-    role === 'PT' ? user?.fullName || user?.email || 'Huấn luyện viên' : CURRENT_MEMBER.name
+    role === 'PT'
+      ? user?.fullName || user?.email || 'Huấn luyện viên'
+      : user?.fullName || user?.email || 'Hội viên'
   const fallbackAvatar = role === 'PT' ? user?.avatar || undefined : undefined
+
+  useEffect(() => {
+    if (role === 'MEMBER') {
+      refreshMembership().catch(() => {})
+    }
+  }, [role, user?.id, refreshMembership])
 
   useEffect(() => {
     if (role !== 'PT') {
@@ -110,7 +119,7 @@ function NavigateBar() {
           </span>
         ) : (
           <span className="nav-session-badge">
-            PT: <strong>{membership.remainingSessions}</strong> buổi còn lại
+            PT: <strong>{membership?.remainingSessions ?? 0}</strong> buổi còn lại
           </span>
         )}
         <button onClick={handleLogout} className="btn-logout" title="Đăng xuất">

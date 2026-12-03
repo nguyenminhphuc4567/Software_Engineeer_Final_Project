@@ -135,6 +135,9 @@ export default function StaffDashboard() {
   const [paymentSearch, setPaymentSearch] = useState('')
   const [refundModal, setRefundModal] = useState(null)
   const [refundReason, setRefundReason] = useState('')
+  const [confirmModal, setConfirmModal] = useState(null)
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [confirmError, setConfirmError] = useState('')
   const [paymentActionLoading, setPaymentActionLoading] = useState(false)
 
   const loadPayments = useCallback(async () => {
@@ -155,20 +158,29 @@ export default function StaffDashboard() {
     }
   }, [tab, loadPayments])
 
-  const handleConfirmPayment = async (inv) => {
-    if (
-      !window.confirm(
-        `Xác nhận đã thu ${money(inv.amount)} cho hóa đơn ${inv.code} của hội viên ${inv.memberName}?`,
-      )
-    )
+  const handleOpenConfirmModal = (inv) => {
+    setConfirmModal(inv)
+    setConfirmPassword('')
+    setConfirmError('')
+  }
+
+  const handleConfirmPaymentSubmit = async (e) => {
+    if (e) e.preventDefault()
+    if (!confirmModal) return
+    if (!confirmPassword.trim()) {
+      setConfirmError('Vui lòng nhập mật khẩu tài khoản của bạn để xác nhận thu tiền.')
       return
+    }
     setPaymentActionLoading(true)
+    setConfirmError('')
     try {
-      await api.confirmStaffPayment(inv.id)
-      alert(`Đã xác nhận thu tiền thành công cho hóa đơn ${inv.code}! Gói tập đã được kích hoạt.`)
+      await api.confirmStaffPayment(confirmModal.id, confirmPassword)
+      alert(`Đã xác nhận thu tiền thành công cho hóa đơn ${confirmModal.code}! Gói tập đã được kích hoạt.`)
+      setConfirmModal(null)
+      setConfirmPassword('')
       await loadPayments()
     } catch (err) {
-      alert(`Lỗi xác nhận: ${err.message || 'Không thể xác nhận'}`)
+      setConfirmError(err.message || 'Mật khẩu không chính xác hoặc lỗi hệ thống.')
     } finally {
       setPaymentActionLoading(false)
     }
@@ -982,7 +994,7 @@ export default function StaffDashboard() {
                               {isPending && (
                                 <button
                                   className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-emerald-500 transition"
-                                  onClick={() => handleConfirmPayment(p)}
+                                  onClick={() => handleOpenConfirmModal(p)}
                                   disabled={paymentActionLoading}
                                 >
                                   ✓ Xác nhận đã thu
@@ -1061,6 +1073,98 @@ export default function StaffDashboard() {
                           {paymentActionLoading ? 'Đang xử lý…' : 'Xác nhận hoàn tiền'}
                         </button>
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Modal xác nhận thu tiền với mật khẩu nhân viên */}
+                {confirmModal && (
+                  <div className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+                    <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
+                      <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                        <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                          <span className="text-emerald-400">💵</span> Xác nhận thu tiền
+                        </h3>
+                        <span className="font-mono-code text-xs px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+                          {confirmModal.code}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 space-y-2 text-sm text-slate-300 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800">
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Hội viên:</span>
+                          <strong className="text-white">{confirmModal.memberName}</strong>
+                        </div>
+                        {confirmModal.memberPhone && (
+                          <div className="flex justify-between">
+                            <span className="text-slate-400">Số điện thoại:</span>
+                            <span className="font-mono-code text-slate-200">{confirmModal.memberPhone}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Gói tập:</span>
+                          <span className="text-white font-medium">{confirmModal.planName}</span>
+                        </div>
+                        <div className="flex justify-between border-t border-slate-800/80 pt-2">
+                          <span className="text-slate-400">Số tiền cần thu:</span>
+                          <strong className="text-emerald-400 font-mono-code text-base">{money(confirmModal.amount)}</strong>
+                        </div>
+                        <div className="flex justify-between text-xs text-slate-400">
+                          <span>Phương thức:</span>
+                          <span>{confirmModal.method === 'CASH' ? 'Tiền mặt tại quầy' : confirmModal.method}</span>
+                        </div>
+                      </div>
+
+                      <form onSubmit={handleConfirmPaymentSubmit} className="mt-4">
+                        <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider font-mono-code">
+                          Mật khẩu tài khoản nhân viên <span className="text-rose-400">*</span>
+                        </label>
+                        <input
+                          type="password"
+                          autoFocus
+                          autoComplete="current-password"
+                          required
+                          className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          placeholder="Nhập mật khẩu tài khoản của bạn để xác thực..."
+                          value={confirmPassword}
+                          onChange={(e) => {
+                            setConfirmPassword(e.target.value)
+                            setConfirmError('')
+                          }}
+                        />
+                        <p className="mt-1.5 text-[11px] text-slate-400">
+                          🔒 Thao tác yêu cầu mật khẩu để xác thực quyền thu ngân và ghi nhận vào nhật ký hệ thống.
+                        </p>
+
+                        {confirmError && (
+                          <div role="alert" className="mt-3 p-3 rounded-xl bg-rose-950/50 border border-rose-500/30 text-rose-300 text-xs font-mono-code flex items-start gap-2">
+                            <span>⚠️</span>
+                            <span className="flex-1 leading-relaxed">{confirmError}</span>
+                          </div>
+                        )}
+
+                        <div className="mt-6 flex justify-end gap-3">
+                          <button
+                            type="button"
+                            className="btn-secondary text-sm px-4 py-2"
+                            onClick={() => {
+                              setConfirmModal(null)
+                              setConfirmPassword('')
+                              setConfirmError('')
+                            }}
+                            disabled={paymentActionLoading}
+                          >
+                            Hủy bỏ
+                          </button>
+                          <button
+                            type="submit"
+                            className="btn-primary text-sm px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-medium"
+                            disabled={paymentActionLoading || !confirmPassword.trim()}
+                          >
+                            {paymentActionLoading ? 'Đang xác thực…' : 'Xác nhận đã thu'}
+                          </button>
+                        </div>
+                      </form>
                     </div>
                   </div>
                 )}
