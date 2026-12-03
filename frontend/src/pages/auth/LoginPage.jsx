@@ -12,7 +12,9 @@ export default function LoginPage() {
   const [rememberDevice, setRememberDevice] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(
-    location.state?.registered ? 'Đăng ký tài khoản thành công! Bạn có thể đăng nhập ngay bây giờ.' : ''
+    location.state?.registered
+      ? 'Đăng ký tài khoản thành công! Bạn có thể đăng nhập ngay bây giờ.'
+      : '',
   )
   const [loading, setLoading] = useState(false)
   const [showForgotModal, setShowForgotModal] = useState(false)
@@ -124,7 +126,7 @@ export default function LoginPage() {
         }
       `}</style>
 
-            {/* Modal hỗ trợ Quên mật khẩu thực tế */}
+      {/* Modal hỗ trợ Quên mật khẩu thực tế */}
       {showForgotModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
           <div
@@ -132,7 +134,8 @@ export default function LoginPage() {
             style={{
               backgroundColor: '#18191d',
               color: '#ffffff',
-              boxShadow: '0 20px 40px -8px rgba(0,0,0,0.7), inset 1px 1px 2px rgba(255,255,255,0.15)'
+              boxShadow:
+                '0 20px 40px -8px rgba(0,0,0,0.7), inset 1px 1px 2px rgba(255,255,255,0.15)',
             }}
           >
             <div className="flex items-center gap-3 mb-4">
@@ -144,10 +147,13 @@ export default function LoginPage() {
               </div>
               <div>
                 {/* 1. Tiêu đề trắng sáng rõ nét */}
-                <h3 className="font-headline font-bold text-lg tracking-tight" style={{ color: '#ffffff' }}>
+                <h3
+                  className="font-headline font-bold text-lg tracking-tight"
+                  style={{ color: '#ffffff' }}
+                >
                   Quên mật khẩu truy cập?
                 </h3>
-                <p className="text-xs font-mono-code" style={{ color: '#a1a1aa' }}>
+                <p className="text-sm font-mono-code" style={{ color: '#a1a1aa' }}>
                   Hỗ trợ khôi phục tài khoản FitHub
                 </p>
               </div>
@@ -155,7 +161,8 @@ export default function LoginPage() {
 
             {/* 2. Đoạn mô tả màu xám sáng dễ đọc */}
             <p className="text-sm mb-5 leading-relaxed font-body" style={{ color: '#d4d4d8' }}>
-              Để bảo vệ thông tin hội viên, mật khẩu được quản lý trực tiếp bởi hệ thống quản trị. Vui lòng liên hệ quầy Lễ tân hoặc đường dây nóng để được cấp lại mật khẩu ngay:
+              Để bảo vệ thông tin hội viên, mật khẩu được quản lý trực tiếp bởi hệ thống quản trị.
+              Vui lòng liên hệ quầy Lễ tân hoặc đường dây nóng để được cấp lại mật khẩu ngay:
             </p>
 
             <div
@@ -164,20 +171,26 @@ export default function LoginPage() {
                 backgroundColor: '#ffffff',
                 color: '#111827',
                 border: '1px solid #e5e7eb',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
+                boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
               }}
             >
               <div className="flex items-center justify-between">
                 <span style={{ color: '#4b5563' }}>📞 Hotline hỗ trợ:</span>
-                <span className="font-bold" style={{ color: '#000000' }}>1900 6868</span>
+                <span className="font-bold" style={{ color: '#000000' }}>
+                  1900 6868
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span style={{ color: '#4b5563' }}>✉️ Email hỗ trợ:</span>
-                <span className="font-bold" style={{ color: '#000000' }}>hotro@fithub.vn</span>
+                <span className="font-bold" style={{ color: '#000000' }}>
+                  hotro@fithub.vn
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span style={{ color: '#4b5563' }}>🏢 Quầy lễ tân:</span>
-                <span className="font-bold" style={{ color: '#000000' }}>06:00 - 22:00</span>
+                <span className="font-bold" style={{ color: '#000000' }}>
+                  06:00 - 22:00
+                </span>
               </div>
             </div>
 
@@ -189,7 +202,7 @@ export default function LoginPage() {
               style={{
                 backgroundColor: '#ffffff',
                 color: '#000000',
-                boxShadow: '0 4px 14px rgba(0,0,0,0.3), inset 0 1px 2px rgba(255,255,255,1)'
+                boxShadow: '0 4px 14px rgba(0,0,0,0.3), inset 0 1px 2px rgba(255,255,255,1)',
               }}
             >
               ĐÃ HIỂU, QUAY LẠI ĐĂNG NHẬP
@@ -197,7 +210,6 @@ export default function LoginPage() {
           </div>
         </div>
       )}
-
 
       <div className="w-full max-w-7xl mx-auto px-6 py-8 lg:py-12 flex-1 flex flex-col justify-between">
         {/* ================= THANH ĐIỀU HƯỚNG / TIÊU ĐỀ TRÊN CÙNG ================= */}
@@ -214,7 +226,7 @@ export default function LoginPage() {
               <span className="font-headline text-[20px] font-bold tracking-tight text-black">
                 FITHUB<span className="text-[#5f5e60]">.OS</span>
               </span>
-              <span className="font-mono-code text-[10px] text-[#5d5e63] uppercase tracking-widest font-medium">
+              <span className="font-mono-code text-sm text-[#5d5e63] uppercase tracking-widest font-medium">
                 Hệ thống Quản lý Phòng tập FitHub
               </span>
             </div>
@@ -227,14 +239,14 @@ export default function LoginPage() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
               </span>
-              <span className="font-mono-code text-[12px] font-semibold text-black tracking-wide">
+              <span className="font-mono-code text-sm font-semibold text-black tracking-wide">
                 ĐANG MỞ CỬA // 06:00 - 22:00
               </span>
-              <span className="text-[#c8c5ca] font-mono-code text-[12px]">/</span>
-              <span className="font-mono-code text-[12px] text-[#5d5e63]">HỖ TRỢ TẬP LUYỆN</span>
+              <span className="text-[#c8c5ca] font-mono-code text-sm">/</span>
+              <span className="font-mono-code text-sm text-[#5d5e63]">HỖ TRỢ TẬP LUYỆN</span>
             </div>
 
-            <div className="h-10 px-4 rounded-full bg-[#eeeef0] text-[#1a1c1d] font-mono-code text-[12px] font-medium flex items-center gap-2 shadow-[6px_8px_14px_-2px_rgba(15,15,17,0.07),inset_2px_2px_4px_rgba(255,255,255,0.9),inset_-2px_-2px_4px_rgba(15,15,17,0.05)]">
+            <div className="h-10 px-4 rounded-full bg-[#eeeef0] text-[#1a1c1d] font-mono-code text-sm font-medium flex items-center gap-2 shadow-[6px_8px_14px_-2px_rgba(15,15,17,0.07),inset_2px_2px_4px_rgba(255,255,255,0.9),inset_-2px_-2px_4px_rgba(15,15,17,0.05)]">
               <svg className="w-4 h-4 fill-current text-[#47464a]" viewBox="0 0 24 24">
                 <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z" />
               </svg>
@@ -249,7 +261,7 @@ export default function LoginPage() {
           <div className="lg:col-span-6 flex flex-col justify-between space-y-8 lg:space-y-10 lg:pr-4">
             {/* Tiêu đề & Giới thiệu */}
             <div className="flex flex-col space-y-5">
-              <div className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-[#eeeef0] text-black font-mono-code text-[11px] font-semibold shadow-[4px_6px_12px_-2px_rgba(15,15,17,0.06),inset_2px_2px_3px_rgba(255,255,255,0.8)]">
+              <div className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-[#eeeef0] text-black font-mono-code text-sm font-semibold shadow-[4px_6px_12px_-2px_rgba(15,15,17,0.06),inset_2px_2px_3px_rgba(255,255,255,0.8)]">
                 <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
                   <path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
                   <circle cx="8.5" cy="7" r="4" />
@@ -259,11 +271,14 @@ export default function LoginPage() {
               </div>
 
               <h1 className="font-hero text-black tracking-tighter">
-                RÈN LUYỆN MỖI NGÀY.<br />BỨT PHÁ BẢN THÂN.
+                RÈN LUYỆN MỖI NGÀY.
+                <br />
+                BỨT PHÁ BẢN THÂN.
               </h1>
 
               <p className="font-body text-[16px] sm:text-[18px] text-[#5d5e63] max-w-lg leading-relaxed">
-                Nền tảng quản lý tập luyện cá nhân, đặt lịch huấn luyện viên chuyên nghiệp, theo dõi gói tập và kết nối dịch vụ phòng gym nhanh chóng.
+                Nền tảng quản lý tập luyện cá nhân, đặt lịch huấn luyện viên chuyên nghiệp, theo dõi
+                gói tập và kết nối dịch vụ phòng gym nhanh chóng.
               </p>
             </div>
 
@@ -284,8 +299,10 @@ export default function LoginPage() {
                   </svg>
                 </div>
                 <div>
-                  <div className="font-headline text-[22px] font-bold text-black tracking-tight">HLV 1 kèm 1</div>
-                  <div className="font-mono-code text-[11px] text-[#5d5e63] mt-1 leading-snug">
+                  <div className="font-headline text-[22px] font-bold text-black tracking-tight">
+                    HLV 1 kèm 1
+                  </div>
+                  <div className="font-mono-code text-sm text-[#5d5e63] mt-1 leading-snug">
                     Đặt lịch &amp; lộ trình tập riêng
                   </div>
                 </div>
@@ -306,8 +323,10 @@ export default function LoginPage() {
                   </svg>
                 </div>
                 <div>
-                  <div className="font-headline text-[22px] font-bold text-black tracking-tight">50+ Lớp/Tuần</div>
-                  <div className="font-mono-code text-[11px] text-[#5d5e63] mt-1 leading-snug">
+                  <div className="font-headline text-[22px] font-bold text-black tracking-tight">
+                    50+ Lớp/Tuần
+                  </div>
+                  <div className="font-mono-code text-sm text-[#5d5e63] mt-1 leading-snug">
                     Yoga, Boxing, HIIT &amp; Zumba
                   </div>
                 </div>
@@ -326,8 +345,10 @@ export default function LoginPage() {
                   </svg>
                 </div>
                 <div>
-                  <div className="font-headline text-[22px] font-bold text-black tracking-tight">Chuẩn Quốc Tế</div>
-                  <div className="font-mono-code text-[11px] text-[#5d5e63] mt-1 leading-snug">
+                  <div className="font-headline text-[22px] font-bold text-black tracking-tight">
+                    Chuẩn Quốc Tế
+                  </div>
+                  <div className="font-mono-code text-sm text-[#5d5e63] mt-1 leading-snug">
                     Máy tập Cardio &amp; Tạ tự do mới
                   </div>
                 </div>
@@ -337,28 +358,29 @@ export default function LoginPage() {
             {/* Tiện ích thực tế: Trạng thái không gian tập luyện */}
             <div className="p-5 sm:p-6 rounded-2xl bg-[#eeeef0] flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[inset_3px_3px_6px_rgba(15,15,17,0.06),inset_-3px_-3px_6px_rgba(255,255,255,0.9)]">
               <div className="flex flex-col">
-                <span className="font-mono-code text-[11px] text-[#5d5e63] uppercase tracking-wider font-medium">
+                <span className="font-mono-code text-sm text-[#5d5e63] uppercase tracking-wider font-medium">
                   Mật độ phòng tập thời điểm này
                 </span>
                 <span className="font-headline text-[20px] sm:text-[22px] font-bold text-black tracking-tight mt-0.5">
                   Thoáng đãng • Chuyên nghiệp
                 </span>
-                <span className="font-mono-code text-[11px] text-[#77767b] mt-1">
+                <span className="font-mono-code text-sm text-[#77767b] mt-1">
                   Khung giờ vắng: 06:00 - 16:30 | Giờ cao điểm: 16:30 - 20:00
                 </span>
               </div>
-                  <div className="flex items-center gap-2 self-start sm:self-center">
-      <div className="px-3.5 py-1.5 rounded-full bg-white text-gray-600 font-mono-code text-[12px] font-bold shadow-[2px_3px_6px_rgba(15,15,17,0.08)] flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-gray-400 animate-pulse"></span>
-        LÝ TƯỞNG
+              <div className="flex items-center gap-2 self-start sm:self-center">
+                <div className="px-3.5 py-1.5 rounded-full bg-white text-gray-600 font-mono-code text-sm font-bold shadow-[2px_3px_6px_rgba(15,15,17,0.08)] flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-gray-400 animate-pulse"></span>
+                  LÝ TƯỞNG
                 </div>
               </div>
             </div>
 
             {/* Thông tin hỗ trợ phòng tập */}
-            <div className="pt-1 flex flex-wrap items-center gap-x-6 gap-y-2 text-[#5d5e63] font-mono-code text-[12px]">
+            <div className="pt-1 flex flex-wrap items-center gap-x-6 gap-y-2 text-[#5d5e63] font-mono-code text-sm">
               <span className="flex items-center gap-1.5">
-                <span className="text-black font-semibold">📍 Địa chỉ:</span> Tầng 3, Trung tâm Thể thao FitHub
+                <span className="text-black font-semibold">📍 Địa chỉ:</span> Tầng 3, Trung tâm Thể
+                thao FitHub
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="text-black font-semibold">📞 Hotline:</span> 1900 6868
@@ -375,28 +397,42 @@ export default function LoginPage() {
               {/* Tiêu đề khối đăng nhập */}
               <div className="flex items-center justify-between pb-6 border-b border-white/5">
                 <div className="flex flex-col">
-                  <span className="font-headline text-[24px] sm:text-[28px] font-bold tracking-tight text-white" style={{ color: '#ffffff' }}>
+                  <span
+                    className="font-headline text-[24px] sm:text-[28px] font-bold tracking-tight text-white"
+                    style={{ color: '#ffffff' }}
+                  >
                     ĐĂNG NHẬP HỆ THỐNG
                   </span>
-                  <span className="font-mono-code text-[11px] text-[#858386] tracking-wider uppercase mt-0.5">
+                  <span className="font-mono-code text-sm text-[#858386] tracking-wider uppercase mt-0.5">
                     Dành cho Hội viên, Huấn luyện viên &amp; Nhân viên
                   </span>
                 </div>
                 <div className="px-3 py-1.5 rounded-full bg-[#24262b] text-white flex items-center gap-2 shadow-[inset_2px_2px_4px_rgba(0,0,0,0.6),inset_-1px_-1px_2px_rgba(255,255,255,0.1)]">
                   <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                  <span className="font-mono-code text-[11px] tracking-wider font-semibold" style={{ color: '#ffffff' }}>KẾT NỐI AN TOÀN</span>
+                  <span
+                    className="font-mono-code text-sm tracking-wider font-semibold"
+                    style={{ color: '#ffffff' }}
+                  >
+                    KẾT NỐI AN TOÀN
+                  </span>
                 </div>
               </div>
 
               {/* Thông báo lỗi / thành công */}
               {error && (
-                <div role="alert" className="mt-4 p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs font-mono-code flex items-start gap-2.5">
+                <div
+                  role="alert"
+                  className="mt-4 p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-sm font-mono-code flex items-start gap-2.5"
+                >
                   <span className="text-sm">⚠️</span>
                   <span className="flex-1 leading-relaxed">{error}</span>
                 </div>
               )}
               {success && (
-                <div role="status" className="mt-4 p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs font-mono-code flex items-start gap-2.5">
+                <div
+                  role="status"
+                  className="mt-4 p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-sm font-mono-code flex items-start gap-2.5"
+                >
                   <span className="text-sm">✓</span>
                   <span className="flex-1 leading-relaxed">{success}</span>
                 </div>
@@ -409,11 +445,11 @@ export default function LoginPage() {
                   <div className="flex justify-between items-center">
                     <label
                       htmlFor="memberId"
-                      className="font-mono-code text-[11px] text-[#858386] uppercase tracking-wider font-medium"
+                      className="font-mono-code text-sm text-[#858386] uppercase tracking-wider font-medium"
                     >
                       Email hoặc Số điện thoại
                     </label>
-                    <span className="font-mono-code text-[10px] text-[#77767b]">
+                    <span className="font-mono-code text-sm text-[#77767b]">
                       Dùng email hoặc số điện thoại đã đăng ký
                     </span>
                   </div>
@@ -422,7 +458,8 @@ export default function LoginPage() {
                     className="clay-white-input-box flex items-center w-full h-12 rounded-2xl px-4 transition-all focus-within:ring-2 focus-within:ring-stone-400"
                     style={{
                       backgroundColor: '#ffffff',
-                      boxShadow: '0 4px 14px -2px rgba(0,0,0,0.25), inset 0 1px 2px rgba(255,255,255,1)'
+                      boxShadow:
+                        '0 4px 14px -2px rgba(0,0,0,0.25), inset 0 1px 2px rgba(255,255,255,1)',
                     }}
                   >
                     <input
@@ -438,11 +475,14 @@ export default function LoginPage() {
                         color: '#111827',
                         border: 'none',
                         outline: 'none',
-                        boxShadow: 'none'
+                        boxShadow: 'none',
                       }}
                     />
                     <div className="flex-shrink-0 flex items-center justify-center pl-2 text-[#64748b] pointer-events-none">
-                      <svg className="w-5 h-5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
+                      <svg
+                        className="w-5 h-5 fill-none stroke-current stroke-2"
+                        viewBox="0 0 24 24"
+                      >
                         <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
                         <circle cx="12" cy="7" r="4" />
                       </svg>
@@ -455,14 +495,14 @@ export default function LoginPage() {
                   <div className="flex justify-between items-center">
                     <label
                       htmlFor="passcode"
-                      className="font-mono-code text-[11px] text-[#858386] uppercase tracking-wider font-medium"
+                      className="font-mono-code text-sm text-[#858386] uppercase tracking-wider font-medium"
                     >
                       Mật khẩu
                     </label>
                     <button
                       type="button"
                       onClick={() => setShowForgotModal(true)}
-                      className="font-mono-code text-[10px] text-[#c8c5ca] hover:text-white hover:underline underline-offset-4 transition-colors"
+                      className="font-mono-code text-sm text-[#c8c5ca] hover:text-white hover:underline underline-offset-4 transition-colors"
                     >
                       Quên mật khẩu?
                     </button>
@@ -472,7 +512,8 @@ export default function LoginPage() {
                     className="clay-white-input-box flex items-center w-full h-12 rounded-2xl px-4 transition-all focus-within:ring-2 focus-within:ring-stone-400"
                     style={{
                       backgroundColor: '#ffffff',
-                      boxShadow: '0 4px 14px -2px rgba(0,0,0,0.25), inset 0 1px 2px rgba(255,255,255,1)'
+                      boxShadow:
+                        '0 4px 14px -2px rgba(0,0,0,0.25), inset 0 1px 2px rgba(255,255,255,1)',
                     }}
                   >
                     <input
@@ -488,7 +529,7 @@ export default function LoginPage() {
                         color: '#111827',
                         border: 'none',
                         outline: 'none',
-                        boxShadow: 'none'
+                        boxShadow: 'none',
                       }}
                     />
                     <button
@@ -498,12 +539,18 @@ export default function LoginPage() {
                       aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                     >
                       {showPassword ? (
-                        <svg className="w-5 h-5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
+                        <svg
+                          className="w-5 h-5 fill-none stroke-current stroke-2"
+                          viewBox="0 0 24 24"
+                        >
                           <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24" />
                           <line x1="1" y1="1" x2="23" y2="23" />
                         </svg>
                       ) : (
-                        <svg className="w-5 h-5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
+                        <svg
+                          className="w-5 h-5 fill-none stroke-current stroke-2"
+                          viewBox="0 0 24 24"
+                        >
                           <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                           <circle cx="12" cy="12" r="3" />
                         </svg>
@@ -523,16 +570,19 @@ export default function LoginPage() {
                         <div className="w-2.5 h-2.5 rounded-sm bg-white shadow-[0_0_4px_rgba(255,255,255,0.8)]" />
                       )}
                     </div>
-                    <span className="font-mono-code text-[11px] text-[#858386] font-medium">
+                    <span className="font-mono-code text-sm text-[#858386] font-medium">
                       Ghi nhớ phiên đăng nhập
                     </span>
                   </label>
                   <div className="flex items-center gap-1.5 text-[#77767b]">
-                    <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
+                    <svg
+                      className="w-3.5 h-3.5 fill-none stroke-current stroke-2"
+                      viewBox="0 0 24 24"
+                    >
                       <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
                       <path d="M7 11V7a5 5 0 0110 0v4" />
                     </svg>
-                    <span className="font-mono-code text-[10px] tracking-wider uppercase font-medium">
+                    <span className="font-mono-code text-sm tracking-wider uppercase font-medium">
                       MÃ HÓA BẢO MẬT
                     </span>
                   </div>
@@ -546,21 +596,45 @@ export default function LoginPage() {
                   style={{
                     backgroundColor: '#ffffff',
                     color: '#000000',
-                    boxShadow: '8px 14px 24px -2px rgba(0,0,0,0.5), inset 2px 2px 4px rgba(255,255,255,1), inset -3px -3px 6px rgba(15,15,17,0.15)'
+                    boxShadow:
+                      '8px 14px 24px -2px rgba(0,0,0,0.5), inset 2px 2px 4px rgba(255,255,255,1), inset -3px -3px 6px rgba(15,15,17,0.15)',
                   }}
                 >
                   {loading ? (
                     <div className="flex items-center gap-2">
-                      <svg className="w-5 h-5 animate-spin text-black" viewBox="0 0 24 24" fill="none">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      <svg
+                        className="w-5 h-5 animate-spin text-black"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                      >
+                        <circle
+                          className="opacity-25"
+                          cx="12"
+                          cy="12"
+                          r="10"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                        ></circle>
+                        <path
+                          className="opacity-75"
+                          fill="currentColor"
+                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                        ></path>
                       </svg>
-                      <span style={{ color: '#000000', fontWeight: 'bold' }}>ĐANG ĐĂNG NHẬP...</span>
+                      <span style={{ color: '#000000', fontWeight: 'bold' }}>
+                        ĐANG ĐĂNG NHẬP...
+                      </span>
                     </div>
                   ) : (
                     <>
-                      <span style={{ color: '#000000', fontWeight: 'bold' }}>ĐĂNG NHẬP VÀO FITHUB</span>
-                      <svg className="w-5 h-5 fill-none group-hover:translate-x-1 transition-transform" style={{ stroke: '#000000', strokeWidth: 2.5 }} viewBox="0 0 24 24">
+                      <span style={{ color: '#000000', fontWeight: 'bold' }}>
+                        ĐĂNG NHẬP VÀO FITHUB
+                      </span>
+                      <svg
+                        className="w-5 h-5 fill-none group-hover:translate-x-1 transition-transform"
+                        style={{ stroke: '#000000', strokeWidth: 2.5 }}
+                        viewBox="0 0 24 24"
+                      >
                         <line x1="5" y1="12" x2="19" y2="12" />
                         <polyline points="12 5 19 12 12 19" />
                       </svg>
@@ -571,11 +645,12 @@ export default function LoginPage() {
 
               {/* Thông tin hỗ trợ & Giờ mở cửa trực quan - Nổi bật, tương phản cao */}
               <div
-                className="info-footer-box mt-6 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono-code transition-all"
+                className="info-footer-box mt-6 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm font-mono-code transition-all"
                 style={{
                   backgroundColor: '#23252d',
                   border: '1px solid rgba(255, 255, 255, 0.16)',
-                  boxShadow: '0 4px 14px rgba(0,0,0,0.35), inset 1px 1px 2px rgba(255,255,255,0.08)'
+                  boxShadow:
+                    '0 4px 14px rgba(0,0,0,0.35), inset 1px 1px 2px rgba(255,255,255,0.08)',
                 }}
               >
                 <div className="flex items-center gap-2">
@@ -601,12 +676,12 @@ export default function LoginPage() {
 
               {/* Đường dẫn đăng ký hội viên */}
               <div className="mt-6 text-center">
-                <span className="font-body text-[13px] text-[#858386]">
+                <span className="font-body text-sm text-[#858386]">
                   Chưa có tài khoản hội viên?{' '}
                 </span>
                 <Link
                   to="/register"
-                  className="font-mono-code text-[12px] text-white font-semibold hover:underline underline-offset-4 tracking-tight"
+                  className="font-mono-code text-sm text-white font-semibold hover:underline underline-offset-4 tracking-tight"
                   style={{ color: '#ffffff' }}
                 >
                   ĐĂNG KÝ HỘI VIÊN MỚI →
@@ -618,20 +693,16 @@ export default function LoginPage() {
 
         {/* ================= CHÂN TRANG HỆ THỐNG ================= */}
         <footer className="mt-12 lg:mt-16 pt-6 border-t border-[#e8e8ea] flex flex-col md:flex-row items-center justify-between text-[#5d5e63] gap-4">
-          <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 sm:gap-6 font-mono-code text-[10px] sm:text-[11px] font-medium">
+          <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 sm:gap-6 font-mono-code text-sm sm:text-sm font-medium">
             <span>© 2026 FITHUB GYM MANAGEMENT</span>
             <span>•</span>
             <span>TRUNG TÂM THỂ THAO CAO CẤP</span>
             <span>•</span>
             <span>HỆ THỐNG QUẢN LÝ TẬP LUYỆN</span>
           </div>
-          <div className="flex flex-wrap items-center justify-center md:justify-end gap-5 sm:gap-6 font-mono-code text-[10px] sm:text-[11px] font-medium">
-            <span className="hover:text-black transition-colors">
-              HOTLINE: 1900 6868
-            </span>
-            <span className="hover:text-black transition-colors">
-              EMAIL: HOTRO@FITHUB.VN
-            </span>
+          <div className="flex flex-wrap items-center justify-center md:justify-end gap-5 sm:gap-6 font-mono-code text-sm sm:text-sm font-medium">
+            <span className="hover:text-black transition-colors">HOTLINE: 1900 6868</span>
+            <span className="hover:text-black transition-colors">EMAIL: HOTRO@FITHUB.VN</span>
           </div>
         </footer>
       </div>

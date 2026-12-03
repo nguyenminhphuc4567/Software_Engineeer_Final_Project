@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fitness.fitness_backend.dto.response.PlanDto;
+import com.fitness.fitness_backend.dto.response.PageResponse;
 import com.fitness.fitness_backend.service.PlanService;
 
 @RestController
@@ -24,10 +25,11 @@ public class PlanController {
 
 	/** FR-05: GET /api/plans?durationDays=30&minPrice=0&maxPrice=1000000&sort=price_asc|price_desc|duration */
 	@GetMapping
-	public List<PlanDto> list(@RequestParam(required = false) Integer durationDays,
+	public PageResponse<PlanDto> list(@RequestParam(required = false) Integer durationDays,
 			@RequestParam(required = false) BigDecimal minPrice, @RequestParam(required = false) BigDecimal maxPrice,
-			@RequestParam(required = false) String sort) {
-		return plans.list(durationDays, minPrice, maxPrice, sort);
+			@RequestParam(required = false) String sort, @RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size) {
+		return plans.listPage(durationDays, minPrice, maxPrice, sort, page, size);
 	}
 
 	/** FR-06 */

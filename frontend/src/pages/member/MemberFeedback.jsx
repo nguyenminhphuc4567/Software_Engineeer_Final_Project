@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../services/http'
-import { useAuth } from '../../context/AuthContext'
 import { fmtDate } from '../../utils/datetime'
 
 export default function MemberFeedback() {
-  const { user } = useAuth()
   const [messages, setMessages] = useState([])
   const [content, setContent] = useState('')
   const [loading, setLoading] = useState(true)
@@ -68,10 +66,11 @@ export default function MemberFeedback() {
         >
           <div>
             <p
-              className="text-xs font-bold tracking-[.18em] uppercase"
+              className="text-sm font-bold tracking-[.18em] uppercase"
               style={{ color: 'var(--slate-500, #8a8478)' }}
             >
-              MEMBER SPACE <span style={{ color: 'var(--slate-400, #6b665c)' }}>•</span> PHẢN ÁNH DỊCH VỤ
+              MEMBER SPACE <span style={{ color: 'var(--slate-400, #6b665c)' }}>•</span> PHẢN ÁNH
+              DỊCH VỤ
             </p>
             <h1
               className="mt-1 text-2xl font-black tracking-tight sm:text-3xl"
@@ -83,12 +82,13 @@ export default function MemberFeedback() {
               className="mt-1 text-sm leading-relaxed"
               style={{ color: 'var(--slate-400, #6b665c)' }}
             >
-              Gửi ý kiến trực tiếp đến bộ phận Vận hành & Quản lý FitHub (thiết bị, vệ sinh, gói tập, thái độ phục vụ).
+              Gửi ý kiến trực tiếp đến bộ phận Vận hành & Quản lý FitHub (thiết bị, vệ sinh, gói
+              tập, thái độ phục vụ).
             </p>
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto sm:pt-1">
             <span
-              className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-bold"
+              className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-sm font-bold"
               style={{
                 background: 'var(--slate-800, #ece9e2)',
                 border: '1px solid var(--slate-700, #d9d5cb)',
@@ -128,10 +128,10 @@ export default function MemberFeedback() {
                   className="block text-sm font-bold sm:text-base"
                   style={{ color: 'var(--c-white, #18181b)' }}
                 >
-                  Hộp thư phản ánh 
+                  Hộp thư phản ánh
                 </strong>
                 <span
-                  className="flex items-center gap-1.5 text-xs font-semibold"
+                  className="flex items-center gap-1.5 text-sm font-semibold"
                   style={{ color: 'var(--slate-400, #6b665c)' }}
                 >
                   <span
@@ -144,7 +144,7 @@ export default function MemberFeedback() {
             </div>
             <button
               onClick={loadMessages}
-              className="rounded-xl px-3.5 py-2 text-xs font-bold transition active:scale-95"
+              className="rounded-xl px-3.5 py-2 text-sm font-bold transition active:scale-95"
               style={{
                 background: 'var(--slate-900, #ffffff)',
                 border: '1px solid var(--slate-700, #d9d5cb)',
@@ -173,14 +173,11 @@ export default function MemberFeedback() {
             {!loading && messages.length === 0 && (
               <div className="m-auto max-w-md py-8 text-center">
                 <div className="mb-2 text-4xl">📝</div>
-                <p
-                  className="text-base font-bold"
-                  style={{ color: 'var(--c-white, #18181b)' }}
-                >
+                <p className="text-base font-bold" style={{ color: 'var(--c-white, #18181b)' }}>
                   Chưa có tin nhắn phản ánh nào
                 </p>
                 <p
-                  className="mt-1 text-xs leading-relaxed"
+                  className="mt-1 text-sm leading-relaxed"
                   style={{ color: 'var(--slate-400, #6b665c)' }}
                 >
                   Nếu bạn có bất kỳ phản ánh nào về cơ sở vật chất, vệ sinh hay dịch vụ phòng tập,
@@ -200,7 +197,7 @@ export default function MemberFeedback() {
                   style={{ maxWidth: '82%' }}
                 >
                   <div
-                    className="mb-1 text-[11px] font-medium"
+                    className="mb-1 text-sm font-medium"
                     style={{ color: 'var(--slate-400, #6b665c)' }}
                   >
                     {isStaff ? ` ${m.senderName || 'Nhân viên FitHub'}` : 'Bạn (Hội viên)'} ·{' '}
@@ -236,7 +233,7 @@ export default function MemberFeedback() {
 
           {error && (
             <div
-              className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold"
+              className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold"
               style={{
                 background: '#fef2f2',
                 color: '#b91c1c',

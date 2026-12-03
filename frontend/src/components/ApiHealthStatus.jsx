@@ -28,12 +28,33 @@ export default function ApiHealthStatus() {
     }
   }, [refresh])
 
-  const label = status === 'online' ? 'API server đang hoạt động' : status === 'offline' ? 'Chưa kết nối API server' : 'Đang kiểm tra API server'
-  const checkedLabel = lastChecked ? `Kiểm tra lúc ${lastChecked.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : API_BASE_URL
+  const label =
+    status === 'online'
+      ? 'API server đang hoạt động'
+      : status === 'offline'
+        ? 'Chưa kết nối API server'
+        : 'Đang kiểm tra API server'
+  const checkedLabel = lastChecked
+    ? `Kiểm tra lúc ${lastChecked.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
+    : API_BASE_URL
 
-  return <div className={`api-health-status is-${status}`} title={`${label} · ${checkedLabel} · ${API_BASE_URL}`}>
-    <span className="api-health-dot" aria-hidden="true" />
-    <span className="api-health-label">{label}</span>
-    {status === 'offline' && <button type="button" onClick={refresh} disabled={retrying} aria-label="Thử kết nối lại API server">↻</button>}
-  </div>
+  return (
+    <div
+      className={`api-health-status is-${status}`}
+      title={`${label} · ${checkedLabel} · ${API_BASE_URL}`}
+    >
+      <span className="api-health-dot" aria-hidden="true" />
+      <span className="api-health-label">{label}</span>
+      {status === 'offline' && (
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={retrying}
+          aria-label="Thử kết nối lại API server"
+        >
+          ↻
+        </button>
+      )}
+    </div>
+  )
 }

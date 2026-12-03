@@ -1,15 +1,46 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-@import "tailwindcss";
-@import "./styles/theme.css";
-
-
+@import 'tailwindcss';
+@import './styles/theme.css';
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
   background-color: var(--slate-950);
   color: var(--slate-100);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+.loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.loading-state__spinner {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: loading-state-spin 0.8s linear infinite;
+}
+@keyframes loading-state-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-state__spinner {
+    animation-duration: 2s;
+  }
 }
 
 /* ==================== 1. THANH ĐIỀU HƯỚNG (NAVIGATEBAR.JSX) ==================== */
@@ -56,7 +87,7 @@ body {
 .nav-links a {
   color: var(--slate-400);
   text-decoration: none;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   padding: 8px 16px;
   border-radius: 8px;
@@ -87,7 +118,7 @@ body {
   border: 1px solid color-mix(in srgb, var(--brand-500) 30%, transparent);
   padding: 6px 14px;
   border-radius: 20px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
 }
 .nav-session-badge strong {
@@ -101,7 +132,7 @@ body {
   border: 1px solid rgba(239, 68, 68, 0.3);
   padding: 6px 14px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
@@ -129,7 +160,7 @@ body {
   margin-bottom: 6px;
 }
 .page-header p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--slate-400);
 }
 
@@ -152,7 +183,7 @@ body {
   display: inline-block;
   padding: 4px 10px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -221,7 +252,7 @@ body {
   margin: 12px 0 18px 0;
 }
 .plan-price small {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--slate-400);
 }
@@ -233,7 +264,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--slate-300);
 }
 .plan-perks li::before {
@@ -281,7 +312,7 @@ body {
 .pt-rating {
   color: #fbbf24;
   font-weight: 700;
-  font-size: 13px;
+  font-size: 14px;
   margin-bottom: 6px;
 }
 
@@ -297,7 +328,7 @@ body {
   border: 1px solid color-mix(in srgb, var(--brand-500) 25%, transparent);
   padding: 3px 8px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -326,7 +357,7 @@ body {
   align-items: center;
   gap: 10px;
   color: var(--slate-500);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .wizard-step.active {
@@ -346,7 +377,7 @@ body {
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 13px;
+  font-size: 14px;
 }
 .wizard-step.active .step-circle {
   background: var(--brand-500);
@@ -372,7 +403,7 @@ body {
   color: var(--brand-400);
   padding: 12px 8px;
   border-radius: 12px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
@@ -406,7 +437,7 @@ body {
   display: flex;
   gap: 16px;
   margin-bottom: 12px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .legend-item {
   display: flex;
@@ -436,7 +467,7 @@ body {
   border: none;
   color: var(--slate-400);
   padding: 8px 18px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   border-radius: 9px;
   cursor: pointer;
@@ -458,7 +489,7 @@ body {
   border: none;
   padding: 10px 20px;
   border-radius: 12px;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   transition: all 0.2s ease;
   display: inline-flex;
@@ -477,7 +508,7 @@ body {
   border: 1px solid var(--slate-700);
   padding: 10px 18px;
   border-radius: 12px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
@@ -520,7 +551,7 @@ body {
 }
 .form-group label {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--slate-300);
   margin-bottom: 6px;
@@ -529,11 +560,11 @@ body {
   color: #f87171;
 }
 
-input[type="text"],
-input[type="email"],
-input[type="password"],
-input[type="tel"],
-input[type="date"],
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='tel'],
+input[type='date'],
 select,
 textarea {
   width: 100%;
@@ -542,11 +573,13 @@ textarea {
   color: var(--c-white);
   padding: 10px 14px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 14px;
   outline: none;
   transition: border-color 0.2s;
 }
-input:focus, select:focus, textarea:focus {
+input:focus,
+select:focus,
+textarea:focus {
   border-color: var(--brand-500);
 }
 
@@ -554,7 +587,7 @@ input:focus, select:focus, textarea:focus {
   list-style: none;
   padding: 0;
   margin-top: 8px;
-  font-size: 11px;
+  font-size: 14px;
   color: var(--slate-500);
   display: flex;
   flex-direction: column;
@@ -566,7 +599,7 @@ input:focus, select:focus, textarea:focus {
 
 .error-text {
   color: #f87171;
-  font-size: 12px;
+  font-size: 14px;
   margin-top: 4px;
 }
 
@@ -599,18 +632,26 @@ input:focus, select:focus, textarea:focus {
   margin-bottom: 8px;
 }
 .modal-content p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--slate-400);
   margin-bottom: 20px;
 }
 /* ===== Login: cột thẻ trôi dọc kiểu marquee ===== */
 @keyframes marquee-up {
-  from { transform: translateY(0); }
-  to   { transform: translateY(-50%); }
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
 }
 @keyframes marquee-down {
-  from { transform: translateY(-50%); }
-  to   { transform: translateY(0); }
+  from {
+    transform: translateY(-50%);
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 
 .marquee-mask {
@@ -631,8 +672,17 @@ input:focus, select:focus, textarea:focus {
 }
 /* Người dùng bật "giảm chuyển động" thì dừng hiệu ứng (WCAG) */
 @media (prefers-reduced-motion: reduce) {
-  .marquee-track { animation: none; }
+  .marquee-track {
+    animation: none;
+  }
 }
 @media (min-width: 1025px) {
-  .navbar { position: fixed !important; top: 0; left: 0; bottom: 0; height: 100vh !important; overflow-y: auto; }
+  .navbar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    height: 100vh !important;
+    overflow-y: auto;
+  }
 }

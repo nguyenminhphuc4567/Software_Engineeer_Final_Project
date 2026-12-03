@@ -15,6 +15,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import com.fitness.fitness_backend.repository.jdbc.AccountJdbcRepository;
 import com.fitness.fitness_backend.security.TokenAuthFilter;
 import com.fitness.fitness_backend.security.TokenCodec;
+import com.fitness.fitness_backend.security.ApiRateLimitFilter;
+import java.time.Clock;
 
 @Configuration
 @EnableMethodSecurity // bật @PreAuthorize trên StaffController/AdminController
@@ -25,7 +27,7 @@ public class SecurityConfig {
 	private static final String FORBIDDEN_JSON = "{\"message\":\"Bạn không có quyền thực hiện thao tác này.\",\"errors\":{}}";
 
 	@Bean
-	public SecurityFilterChain securityFilterChain(HttpSecurity http, TokenCodec tokens, AccountJdbcRepository accounts)
+	public SecurityFilterChain securityFilterChain(HttpSecurity http, TokenCodec tokens, AccountJdbcRepository accounts, Clock clock)
 			throws Exception {
 		http
 			.cors(Customizer.withDefaults())          // dùng bean CorsConfigurationSource ở CorsConfig
@@ -37,7 +39,7 @@ public class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 				.requestMatchers("/api/health", "/error").permitAll()
-				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/plans", "/api/plans/*").permitAll()
 				.requestMatchers("/api/bookings/pt", "/api/bookings/*/confirm", "/api/bookings/*/reject", "/api/bookings/*/complete").hasRole("PT")
 				.requestMatchers("/api/memberships/**", "/api/bookings/**").hasRole("MEMBER")
@@ -57,7 +59,8 @@ public class SecurityConfig {
 					res.setContentType(MediaType.APPLICATION_JSON_VALUE + ";charset=UTF-8");
 					res.getWriter().write(FORBIDDEN_JSON);
 				}))
-			.addFilterBefore(new TokenAuthFilter(tokens, accounts), UsernamePasswordAuthenticationFilter.class);
+			.addFilterBefore(new TokenAuthFilter(tokens, accounts), UsernamePasswordAuthenticationFilter.class)
+			.addFilterAfter(new ApiRateLimitFilter(clock), TokenAuthFilter.class);
 		return http.build();
 	}
 }

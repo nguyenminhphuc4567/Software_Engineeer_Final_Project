@@ -95,7 +95,8 @@ Khi đó `' OR '1'='1' --` chỉ là một email lạ, không khớp ai.
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | có (dev có mặc định localhost) | không | Kết nối PostgreSQL |
 | `DB_POOL_SIZE` | không | 20 | Số kết nối tối đa của pool |
 | `APP_TOKEN_SECRET` | có (dev có mặc định) | không | Khóa ký token, từ 32 byte |
-| `APP_TOKEN_TTL_HOURS` | không | 168 | Thời hạn token (giờ) |
+| `APP_ACCESS_TOKEN_TTL_SECONDS` | không | 3600 | Thời hạn access token (1 giờ) |
+| `APP_REFRESH_TOKEN_TTL_SECONDS` | không | 604800 | Thời hạn refresh token (7 ngày) |
 | `CORS_ALLOWED_ORIGINS` | production | localhost:5173 | Origin frontend, cách nhau bằng dấu phẩy |
 | `spring.profiles.active` | không | không | `dev` bật seed và giá trị mặc định (viết đúng dạng này trong `.env`) |
 
@@ -105,6 +106,24 @@ Khi đó `' OR '1'='1' --` chỉ là một email lạ, không khớp ai.
 3. **Kiểm tra dữ liệu ở server** (NFR-13) và cấp cho user database quyền tối thiểu (không cho `DROP`, `ALTER`).
 4. Không trả lỗi SQL thô cho client; ghi log nội bộ (NFR-12).
 5. Spring Data JPA (`findByEmail`, `save`...) đã tham số hóa sẵn; chỉ cần cẩn thận khi tự viết SQL.
+
+### JWT và giới hạn API
+
+- `POST /api/auth/login` trả access token (1 giờ), refresh token (7 ngày) và thông tin người dùng.
+- Khi API trả `401`, frontend gọi `POST /api/auth/refresh` với `{ "refreshToken": "..." }`, sau đó thử lại request một lần.
+- API được giới hạn 50 request/phút trên mỗi tài khoản đã xác thực; đăng nhập vẫn có giới hạn riêng 5 lần sai/15 phút.
+- Access token v1 cũ không còn hợp lệ sau khi nâng cấp; người dùng cần đăng nhập lại một lần.
+
+### Phân trang
+
+- `GET /api/pts` và `GET /api/plans` nhận `page` (bắt đầu từ 0), `size` (tối đa 20) và trả `{ items, totalItems, page, size, totalPages }`.
+- Tìm kiếm, lọc và sắp xếp PT Membership được chạy ở backend trước khi phân trang.
+
+### Kiểm tra
+
+- Frontend: `npm run lint`, `npm run format:check`, `npm run build`.
+- Backend: `./mvnw verify`; JaCoCo chặn verify nếu độ phủ instruction của `BookingService` thấp hơn 70%.
+- Các bài test tích hợp đang dùng PostgreSQL riêng `fitness_test`; cần tạo DB test trước khi chạy toàn bộ test suite.
 
 > Lưu ý: SQL injection là lỗi ở tầng code. Schema trong thư mục này (CHECK, khóa ngoại, `password_hash`,
 > trigger chặn xóa) chỉ giảm thiệt hại, không thay thế việc tham số hóa truy vấn.

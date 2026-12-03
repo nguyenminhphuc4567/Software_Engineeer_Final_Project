@@ -37,7 +37,9 @@ public class AppBeans {
 
 	@Bean
 	public TokenCodec tokenCodec(@Value("${app.security.token-secret}") String secret,
-			@Value("${app.security.token-ttl-hours:168}") long ttlHours, Clock clock, Environment environment) {
+			@Value("${app.security.access-token-ttl-seconds:3600}") long accessTtl,
+			@Value("${app.security.refresh-token-ttl-seconds:604800}") long refreshTtl, Clock clock,
+			Environment environment) {
 		if (DEV_SECRET.equals(secret)) {
 			if (!environment.acceptsProfiles(Profiles.of("dev", "test"))) {
 				throw new IllegalStateException(
@@ -45,7 +47,7 @@ public class AppBeans {
 			}
 			log.warn("Đang dùng khóa ký token mặc định cho môi trường dev. Hãy đặt APP_TOKEN_SECRET trước khi triển khai.");
 		}
-		return new TokenCodec(secret, ttlHours * 3600, clock);
+		return new TokenCodec(secret, accessTtl, refreshTtl, clock);
 	}
 
 	/** 5 lần sai trong 15 phút thì tạm chặn đăng nhập với định danh đó. */

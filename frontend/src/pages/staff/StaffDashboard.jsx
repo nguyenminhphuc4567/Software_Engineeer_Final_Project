@@ -26,12 +26,14 @@ const statusLabel = (s) =>
     CANCELLED: 'Đã hủy',
     REJECTED_BOOKING: 'Bị từ chối',
     INACTIVE: 'Ngừng áp dụng',
-  }[s] || s)
+  })[s] || s
 
 function downloadCSV(rows, filename) {
   const csv =
     '\uFEFF' +
-    rows.map((row) => row.map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(',')).join('\n')
+    rows
+      .map((row) => row.map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(','))
+      .join('\n')
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
   const a = document.createElement('a')
   a.href = url
@@ -40,11 +42,13 @@ function downloadCSV(rows, filename) {
   URL.revokeObjectURL(url)
 }
 
-const panel = 'rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl shadow-black/20 backdrop-blur-sm'
+const panel =
+  'rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl shadow-black/20 backdrop-blur-sm'
 const button = 'rounded-xl px-3.5 py-2 text-sm font-semibold transition active:scale-[0.98]'
 const primary = `${button} bg-emerald-500 text-slate-950 font-bold hover:bg-emerald-400 shadow-lg shadow-emerald-500/20`
 const secondary = `${button} border border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700 hover:text-white`
-const input = 'w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition'
+const input =
+  'w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition'
 
 export default function StaffDashboard() {
   const { user, logout } = useAuth()
@@ -84,14 +88,12 @@ export default function StaffDashboard() {
         setPermissions(results[3].value)
       }
       // Nạp luồng phản ánh từ Hội viên và PT
-      try {
-        const [mThreads, pThreads] = await Promise.all([
-          api.staffFeedbackThreads("MEMBER").catch(() => []),
-          api.staffFeedbackThreads("PT").catch(() => []),
-        ])
-        setMemberThreads(Array.isArray(mThreads) ? mThreads : [])
-        setPtThreads(Array.isArray(pThreads) ? pThreads : [])
-      } catch (err) {}
+      const [mThreads, pThreads] = await Promise.all([
+        api.staffFeedbackThreads('MEMBER').catch(() => []),
+        api.staffFeedbackThreads('PT').catch(() => []),
+      ])
+      setMemberThreads(Array.isArray(mThreads) ? mThreads : [])
+      setPtThreads(Array.isArray(pThreads) ? pThreads : [])
     } catch (e) {
       console.error('Lỗi khi nạp dữ liệu Staff Dashboard từ API:', e)
     } finally {
@@ -121,7 +123,8 @@ export default function StaffDashboard() {
     })
   }, [staffPerms, user])
 
-  const canExportReports = user?.role === 'ADMIN' || staffPerms.includes('reports') || staffPerms.includes('bookings')
+  const canExportReports =
+    user?.role === 'ADMIN' || staffPerms.includes('reports') || staffPerms.includes('bookings')
 
   const [search, setSearch] = useState('')
   const [bookingStatus, setBookingStatus] = useState('ALL')
@@ -153,7 +156,12 @@ export default function StaffDashboard() {
   }, [tab, loadPayments])
 
   const handleConfirmPayment = async (inv) => {
-    if (!window.confirm(`Xác nhận đã thu ${money(inv.amount)} cho hóa đơn ${inv.code} của hội viên ${inv.memberName}?`)) return
+    if (
+      !window.confirm(
+        `Xác nhận đã thu ${money(inv.amount)} cho hóa đơn ${inv.code} của hội viên ${inv.memberName}?`,
+      )
+    )
+      return
     setPaymentActionLoading(true)
     try {
       await api.confirmStaffPayment(inv.id)
@@ -170,7 +178,10 @@ export default function StaffDashboard() {
     if (!refundModal) return
     setPaymentActionLoading(true)
     try {
-      await api.refundStaffPayment(refundModal.id, refundReason || 'Hoàn tiền tại quầy theo yêu cầu')
+      await api.refundStaffPayment(
+        refundModal.id,
+        refundReason || 'Hoàn tiền tại quầy theo yêu cầu',
+      )
       alert(`Đã hoàn tiền cho hóa đơn ${refundModal.code}! Gói tập tương ứng đã được hủy.`)
       setRefundModal(null)
       setRefundReason('')
@@ -182,20 +193,20 @@ export default function StaffDashboard() {
     }
   }
 
-  const [feedbackRoleTab, setFeedbackRoleTab] = useState("MEMBER")
+  const [feedbackRoleTab, setFeedbackRoleTab] = useState('MEMBER')
   const [memberThreads, setMemberThreads] = useState([])
   const [ptThreads, setPtThreads] = useState([])
   const [activeThread, setActiveThread] = useState(null)
   const [threadMessages, setThreadMessages] = useState([])
-  const [replyContent, setReplyContent] = useState("")
+  const [replyContent, setReplyContent] = useState('')
   const [isSendingReply, setIsSendingReply] = useState(false)
   const [isLoadingMessages, setIsLoadingMessages] = useState(false)
-  const [feedbackSearch, setFeedbackSearch] = useState("")
+  const [feedbackSearch, setFeedbackSearch] = useState('')
   const [notice, setNotice] = useState(null) // { text: string, isError: boolean }
 
   const notify = (text, isError = false) => {
     setNotice({ text, isError })
-    window.setTimeout(() => setNotice(null), isError ? 4500 : 2800)
+    window.setTimeout(() => setNotice(null), 3000)
   }
 
   const handleLogout = () => {
@@ -209,7 +220,9 @@ export default function StaffDashboard() {
   const filteredMembers = useMemo(
     () =>
       dbMembers.filter((m) =>
-        `${m.name || m.fullName || ''} ${m.email || ''} ${m.phone || ''} ${m.id || ''}`.toLowerCase().includes(search.toLowerCase()),
+        `${m.name || m.fullName || ''} ${m.email || ''} ${m.phone || ''} ${m.id || ''}`
+          .toLowerCase()
+          .includes(search.toLowerCase()),
       ),
     [dbMembers, search],
   )
@@ -217,7 +230,9 @@ export default function StaffDashboard() {
   const filteredPTs = useMemo(
     () =>
       dbPTs.filter((pt) =>
-        `${pt.name || pt.fullName || ''} ${(pt.specialties || []).join(' ')}`.toLowerCase().includes(search.toLowerCase()),
+        `${pt.name || pt.fullName || ''} ${(pt.specialties || []).join(' ')}`
+          .toLowerCase()
+          .includes(search.toLowerCase()),
       ),
     [dbPTs, search],
   )
@@ -225,35 +240,18 @@ export default function StaffDashboard() {
     () =>
       dbBookings
         .filter((b) => {
-          const matchesText = `${b.id || ''} ${b.memberName || ''} ${b.ptName || ''}`.toLowerCase().includes(search.toLowerCase())
+          const matchesText = `${b.id || ''} ${b.memberName || ''} ${b.ptName || ''}`
+            .toLowerCase()
+            .includes(search.toLowerCase())
           return matchesText && (bookingStatus === 'ALL' || b.status === bookingStatus)
         })
-        .sort((a, b) => `${b.date || ''}${b.start || ''}`.localeCompare(`${a.date || ''}${a.start || ''}`)),
+        .sort((a, b) =>
+          `${b.date || ''}${b.start || ''}`.localeCompare(`${a.date || ''}${a.start || ''}`),
+        ),
     [dbBookings, search, bookingStatus],
   )
 
   // --- CÁC THAO TÁC GHI DỮ LIỆU: BẢO LƯU LỖI SERVER, TUYỆT ĐỐI KHÔNG GHI ÂM THẦM VÀO LOCALSTORAGE ---
-
-  const handleEditMember = async (m) => {
-    const currentName = m.name || m.fullName || ''
-    const name = window.prompt('Họ tên hội viên:', currentName)
-    if (name === null) return
-    const phone = window.prompt('Số điện thoại:', m.phone || '')
-    if (phone === null) return
-
-    try {
-      const updated = await api.updateStaffMember(Number(m.id), {
-        name: name.trim(),
-        phone: phone.trim(),
-      })
-      setDbMembers((prev) =>
-        prev.map((item) => (item.id === m.id ? { ...item, name: updated.name || name.trim(), phone: updated.phone || phone.trim() } : item)),
-      )
-      notify('Đã cập nhật thông tin hội viên trên máy chủ thành công.')
-    } catch (err) {
-      notify('Lỗi cập nhật hội viên: ' + (err.message || 'Thao tác chưa được lưu trên máy chủ.'), true)
-    }
-  }
 
   const handleUpdatePtStatus = async (ptId, nextStatus) => {
     try {
@@ -261,28 +259,33 @@ export default function StaffDashboard() {
       setDbPTs((prev) => prev.map((p) => (p.id === ptId ? { ...p, status: nextStatus } : p)))
       notify('Đã cập nhật trạng thái PT trên máy chủ thành công.')
     } catch (err) {
-      notify('Lỗi cập nhật PT: ' + (err.message || 'Không thể cập nhật trạng thái PT trên máy chủ.'), true)
+      notify(
+        'Lỗi cập nhật PT: ' + (err.message || 'Không thể cập nhật trạng thái PT trên máy chủ.'),
+        true,
+      )
     }
   }
   const cancelBookingAsStaff = async (booking, reason) => {
     try {
       await api.cancelStaffBooking(Number(booking.id), reason)
       setDbBookings((prev) =>
-        prev.map((b) => (b.id === booking.id ? { ...b, status: 'CANCELLED', cancelReason: reason } : b)),
+        prev.map((b) =>
+          b.id === booking.id ? { ...b, status: 'CANCELLED', cancelReason: reason } : b,
+        ),
       )
       notify('Đã hủy booking trên máy chủ thành công.')
     } catch (error) {
       notify('Lỗi hủy booking: ' + (error.message || 'Không thể hủy booking trên máy chủ.'), true)
     }
   }
-    const selectThread = async (thread) => {
+  const selectThread = async (thread) => {
     setActiveThread(thread)
     setIsLoadingMessages(true)
     try {
       const msgs = await api.staffFeedbackMessages(thread.accountId)
       setThreadMessages(Array.isArray(msgs) ? msgs : [])
     } catch (e) {
-      notify("Lỗi tải tin nhắn: " + (e.message || "Không thể tải tin nhắn."), true)
+      notify('Lỗi tải tin nhắn: ' + (e.message || 'Không thể tải tin nhắn.'), true)
     } finally {
       setIsLoadingMessages(false)
     }
@@ -293,7 +296,7 @@ export default function StaffDashboard() {
     if (!replyContent.trim() || !activeThread || isSendingReply) return
 
     const text = replyContent.trim()
-    setReplyContent("")
+    setReplyContent('')
     setIsSendingReply(true)
     try {
       const saved = await api.sendStaffFeedbackReply(activeThread.accountId, text)
@@ -306,16 +309,18 @@ export default function StaffDashboard() {
         )
       setMemberThreads(updater)
       setPtThreads(updater)
-      notify("Đã gửi phản hồi thành công.")
+      notify('Đã gửi phản hồi thành công.')
     } catch (err) {
-      notify("Lỗi gửi phản hồi: " + (err.message || "Thao tác chưa được gửi."), true)
+      notify('Lỗi gửi phản hồi: ' + (err.message || 'Thao tác chưa được gửi.'), true)
     } finally {
       setIsSendingReply(false)
     }
   }
 
-  const currentThreads = (feedbackRoleTab === "MEMBER" ? memberThreads : ptThreads).filter((t) =>
-    `${t.name || ""} ${t.email || ""} ${t.phone || ""} ${t.lastMessage || ""}`.toLowerCase().includes(feedbackSearch.toLowerCase())
+  const currentThreads = (feedbackRoleTab === 'MEMBER' ? memberThreads : ptThreads).filter((t) =>
+    `${t.name || ''} ${t.email || ''} ${t.phone || ''} ${t.lastMessage || ''}`
+      .toLowerCase()
+      .includes(feedbackSearch.toLowerCase()),
   )
 
   const exportBookings = () =>
@@ -350,12 +355,14 @@ export default function StaffDashboard() {
                 <span className="text-xl font-black tracking-tight text-white">
                   fithub<span className="text-emerald-400">.</span>
                 </span>
-                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-0.5 text-xs font-bold text-emerald-400">
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-0.5 text-sm font-bold text-emerald-400">
                   STAFF WORKSPACE
                 </span>
               </div>
-              <p className="text-xs font-medium text-slate-400">
-                {user ? `Nhân viên: ${user.fullName || user.email} (${user.email}) · Quyền server: ${staffPerms.join(', ') || 'Mặc định'}` : 'Khu vực quản lý vận hành trung tâm'}
+              <p className="text-sm font-medium text-slate-400">
+                {user
+                  ? `Nhân viên: ${user.fullName || user.email} (${user.email}) · Quyền server: ${staffPerms.join(', ') || 'Mặc định'}`
+                  : 'Khu vực quản lý vận hành trung tâm'}
               </p>
             </div>
           </div>
@@ -371,9 +378,10 @@ export default function StaffDashboard() {
 
         {/* Tiêu đề phân hệ */}
         <div>
-          <p className="text-xs font-bold tracking-[.2em] text-emerald-400">FITHUB CENTER · STAFF SPACE</p>
+          <p className="text-sm font-bold tracking-[.2em] text-emerald-400">
+            FITHUB CENTER · STAFF SPACE
+          </p>
           <h1 className="mt-1 text-3xl font-black tracking-tight text-white">Quản lý vận hành</h1>
-          
         </div>
 
         {/* Thanh điều hướng Tabs */}
@@ -411,7 +419,7 @@ export default function StaffDashboard() {
                     {isLoadingApi ? '…' : value}
                   </strong>
                   <span
-                    className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-semibold ${
                       tone === 'amber'
                         ? 'border border-amber-500/30 bg-amber-500/10 text-amber-400'
                         : tone === 'sky'
@@ -429,16 +437,24 @@ export default function StaffDashboard() {
               <article className={panel}>
                 <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                   <h2 className="font-bold text-white text-lg">Booking mới nhất</h2>
-                  <span className="text-xs text-slate-400">5 lịch gần nhất</span>
+                  <span className="text-sm text-slate-400">5 lịch gần nhất</span>
                 </div>
                 <div className="mt-4 space-y-3">
                   {isLoadingApi ? (
-                    <p className="py-6 text-center text-xs text-slate-400">Đang tải lịch đặt từ máy chủ…</p>
+                    <p className="py-6 text-center text-sm text-slate-400">
+                      Đang tải lịch đặt từ máy chủ…
+                    </p>
                   ) : dbBookings.length === 0 ? (
-                    <p className="py-6 text-center text-xs text-slate-400">Chưa có lịch đặt phòng / PT nào trên máy chủ.</p>
+                    <p className="py-6 text-center text-sm text-slate-400">
+                      Chưa có lịch đặt phòng / PT nào trên máy chủ.
+                    </p>
                   ) : (
                     [...dbBookings]
-                      .sort((a, b) => `${b.date || ''}${b.start || ''}`.localeCompare(`${a.date || ''}${a.start || ''}`))
+                      .sort((a, b) =>
+                        `${b.date || ''}${b.start || ''}`.localeCompare(
+                          `${a.date || ''}${a.start || ''}`,
+                        ),
+                      )
                       .slice(0, 5)
                       .map((b) => (
                         <div
@@ -447,14 +463,15 @@ export default function StaffDashboard() {
                         >
                           <div>
                             <p className="text-sm font-semibold text-white">
-                              {b.memberName} <span className="text-slate-400">· HLV {b.ptName}</span>
+                              {b.memberName}{' '}
+                              <span className="text-slate-400">· HLV {b.ptName}</span>
                             </p>
-                            <p className="text-xs text-slate-400">
+                            <p className="text-sm text-slate-400">
                               📅 {fmtDate(b.date)} · ⏰ {b.start}–{b.end}
                             </p>
                           </div>
                           <span
-                            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            className={`rounded-full px-2.5 py-1 text-sm font-semibold ${
                               b.status === 'CONFIRMED' || b.status === 'APPROVED'
                                 ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                                 : b.status === 'PENDING'
@@ -473,13 +490,17 @@ export default function StaffDashboard() {
               <article className={panel}>
                 <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                   <h2 className="font-bold text-white text-lg">Hội viên mới nhất</h2>
-                  <span className="text-xs text-slate-400">5 tài khoản gần nhất</span>
+                  <span className="text-sm text-slate-400">5 tài khoản gần nhất</span>
                 </div>
                 <div className="mt-4 space-y-3">
                   {isLoadingApi ? (
-                    <p className="py-6 text-center text-xs text-slate-400">Đang tải danh sách hội viên…</p>
+                    <p className="py-6 text-center text-sm text-slate-400">
+                      Đang tải danh sách hội viên…
+                    </p>
                   ) : dbMembers.length === 0 ? (
-                    <p className="py-6 text-center text-xs text-slate-400">Chưa có hội viên nào trên máy chủ.</p>
+                    <p className="py-6 text-center text-sm text-slate-400">
+                      Chưa có hội viên nào trên máy chủ.
+                    </p>
                   ) : (
                     [...dbMembers].slice(0, 5).map((m) => (
                       <div
@@ -488,10 +509,12 @@ export default function StaffDashboard() {
                       >
                         <div>
                           <p className="text-sm font-semibold text-white">{m.name || m.fullName}</p>
-                          <p className="text-xs text-slate-400">{m.email} · {m.phone || 'Chưa có SĐT'}</p>
+                          <p className="text-sm text-slate-400">
+                            {m.email} · {m.phone || 'Chưa có SĐT'}
+                          </p>
                         </div>
                         <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                          className={`rounded-full px-2.5 py-1 text-sm font-semibold ${
                             m.status === 'ACTIVE'
                               ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                               : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
@@ -537,7 +560,7 @@ export default function StaffDashboard() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left text-sm">
                   <thead>
-                    <tr className="border-b border-slate-800 text-xs font-semibold uppercase text-slate-400">
+                    <tr className="border-b border-slate-800 text-sm font-semibold uppercase text-slate-400">
                       <th className="p-3">Hội viên</th>
                       <th>Email</th>
                       <th>Điện thoại</th>
@@ -547,17 +570,26 @@ export default function StaffDashboard() {
                   </thead>
                   <tbody>
                     {filteredMembers.map((m) => (
-                      <tr className="border-b border-slate-800/60 hover:bg-slate-800/30 transition" key={m.id}>
+                      <tr
+                        className="border-b border-slate-800/60 hover:bg-slate-800/30 transition"
+                        key={m.id}
+                      >
                         <td className="p-3">
                           <strong className="text-white">{m.name || m.fullName}</strong>
-                          <p className="text-xs font-mono text-slate-400">#{m.id}</p>
+                          <p className="text-sm font-mono text-slate-400">#{m.id}</p>
                         </td>
                         <td className="text-slate-300">{m.email}</td>
                         <td className="text-slate-300">{m.phone || '—'}</td>
-                        <td className="text-slate-400">{m.createdAt ? fmtDate(m.createdAt) : (m.joinedAt ? fmtDate(m.joinedAt) : '—')}</td>
+                        <td className="text-slate-400">
+                          {m.createdAt
+                            ? fmtDate(m.createdAt)
+                            : m.joinedAt
+                              ? fmtDate(m.joinedAt)
+                              : '—'}
+                        </td>
                         <td>
                           <span
-                            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            className={`rounded-full px-2.5 py-1 text-sm font-semibold ${
                               m.status === 'ACTIVE'
                                 ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                                 : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
@@ -565,19 +597,25 @@ export default function StaffDashboard() {
                           >
                             {statusLabel(m.status)}
                           </span>
-                        </td>           
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 {isLoadingApi ? (
-                  <p className="py-12 text-center text-sm text-slate-400">Đang tải dữ liệu hội viên từ máy chủ…</p>
+                  <p className="py-12 text-center text-sm text-slate-400">
+                    Đang tải dữ liệu hội viên từ máy chủ…
+                  </p>
                 ) : dbMembers.length === 0 ? (
                   <div className="py-12 text-center">
-                    <p className="text-base font-semibold text-slate-300">Chưa có dữ liệu hội viên trên máy chủ</p>
+                    <p className="text-base font-semibold text-slate-300">
+                      Chưa có dữ liệu hội viên trên máy chủ
+                    </p>
                   </div>
                 ) : filteredMembers.length === 0 ? (
-                  <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy hội viên nào phù hợp với từ khóa.</p>
+                  <p className="py-12 text-center text-sm text-slate-400">
+                    Không tìm thấy hội viên nào phù hợp với từ khóa.
+                  </p>
                 ) : null}
               </div>
             )}
@@ -589,24 +627,41 @@ export default function StaffDashboard() {
                   const status = pt.status || 'PENDING'
                   const ptName = pt.fullName || pt.name || 'HLV'
                   return (
-                    <article className="rounded-xl border border-slate-800 bg-slate-950/60 p-5" key={pt.id}>
+                    <article
+                      className="rounded-xl border border-slate-800 bg-slate-950/60 p-5"
+                      key={pt.id}
+                    >
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <h3 className="text-lg font-bold text-white">{ptName}</h3>
-                          <p className="text-xs text-emerald-400 font-medium">
-                            {pt.experienceYears || pt.experience || 0} năm kinh nghiệm · {(pt.specialties || []).join(', ') || 'Chưa cập nhật'}
+                          <p className="text-sm text-emerald-400 font-medium">
+                            {pt.experienceYears || pt.experience || 0} năm kinh nghiệm ·{' '}
+                            {(pt.specialties || []).join(', ') || 'Chưa cập nhật'}
                           </p>
-                          <p className="mt-2 text-sm text-slate-300 leading-relaxed">{pt.bio || 'Chưa có thông tin mô tả.'}</p>
-                          <p className="mt-2 text-xs text-slate-400">
-                            Email: <span className="text-slate-300">{pt.email}</span> · SĐT: <span className="text-slate-300">{pt.phone || '—'}</span>
+                          <p className="mt-2 text-sm text-slate-300 leading-relaxed">
+                            {pt.bio || 'Chưa có thông tin mô tả.'}
                           </p>
-                          <p className="mt-2 text-xs text-slate-400">
-                            Lịch đặt: <strong className="text-white">{dbBookings.filter((b) => b.ptId === pt.id).length}</strong> · 
-                            Hoàn thành: <strong className="text-white">{dbBookings.filter((b) => b.ptId === pt.id && b.status === 'COMPLETED').length}</strong>
+                          <p className="mt-2 text-sm text-slate-400">
+                            Email: <span className="text-slate-300">{pt.email}</span> · SĐT:{' '}
+                            <span className="text-slate-300">{pt.phone || '—'}</span>
+                          </p>
+                          <p className="mt-2 text-sm text-slate-400">
+                            Lịch đặt:{' '}
+                            <strong className="text-white">
+                              {dbBookings.filter((b) => b.ptId === pt.id).length}
+                            </strong>{' '}
+                            · Hoàn thành:{' '}
+                            <strong className="text-white">
+                              {
+                                dbBookings.filter(
+                                  (b) => b.ptId === pt.id && b.status === 'COMPLETED',
+                                ).length
+                              }
+                            </strong>
                           </p>
                         </div>
                         <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                          className={`rounded-full px-2.5 py-1 text-sm font-semibold ${
                             status === 'APPROVED' || status === 'ACTIVE'
                               ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                               : status === 'PENDING'
@@ -647,13 +702,19 @@ export default function StaffDashboard() {
                   )
                 })}
                 {isLoadingApi ? (
-                  <p className="col-span-2 py-12 text-center text-sm text-slate-400">Đang tải danh sách huấn luyện viên…</p>
+                  <p className="col-span-2 py-12 text-center text-sm text-slate-400">
+                    Đang tải danh sách huấn luyện viên…
+                  </p>
                 ) : dbPTs.length === 0 ? (
                   <div className="col-span-2 py-12 text-center">
-                    <p className="text-base font-semibold text-slate-300">Chưa có dữ liệu huấn luyện viên trên máy chủ</p>
+                    <p className="text-base font-semibold text-slate-300">
+                      Chưa có dữ liệu huấn luyện viên trên máy chủ
+                    </p>
                   </div>
                 ) : filteredPTs.length === 0 ? (
-                  <p className="col-span-2 py-12 text-center text-sm text-slate-400">Không tìm thấy huấn luyện viên phù hợp.</p>
+                  <p className="col-span-2 py-12 text-center text-sm text-slate-400">
+                    Không tìm thấy huấn luyện viên phù hợp.
+                  </p>
                 ) : null}
               </div>
             )}
@@ -661,24 +722,26 @@ export default function StaffDashboard() {
             {tab === 'bookings' && (
               <>
                 <div className="mb-4 flex flex-wrap gap-2">
-                  {['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'REJECTED'].map((s) => (
-                    <button
-                      key={s}
-                      className={`${button} ${
-                        bookingStatus === s
-                          ? 'bg-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/20'
-                          : 'bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700'
-                      }`}
-                      onClick={() => setBookingStatus(s)}
-                    >
-                      {s === 'ALL' ? 'Tất cả' : statusLabel(s)}
-                    </button>
-                  ))}
+                  {['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'REJECTED'].map(
+                    (s) => (
+                      <button
+                        key={s}
+                        className={`${button} ${
+                          bookingStatus === s
+                            ? 'bg-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/20'
+                            : 'bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700'
+                        }`}
+                        onClick={() => setBookingStatus(s)}
+                      >
+                        {s === 'ALL' ? 'Tất cả' : statusLabel(s)}
+                      </button>
+                    ),
+                  )}
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[850px] text-left text-sm">
                     <thead>
-                      <tr className="border-b border-slate-800 text-xs font-semibold uppercase text-slate-400">
+                      <tr className="border-b border-slate-800 text-sm font-semibold uppercase text-slate-400">
                         <th className="p-3">Mã booking</th>
                         <th>Hội viên</th>
                         <th>PT</th>
@@ -689,17 +752,22 @@ export default function StaffDashboard() {
                     </thead>
                     <tbody>
                       {filteredBookings.map((b) => (
-                        <tr className="border-b border-slate-800/60 hover:bg-slate-800/30 transition" key={b.id}>
-                          <td className="p-3 font-mono text-xs text-slate-400">#{b.id}</td>
+                        <tr
+                          className="border-b border-slate-800/60 hover:bg-slate-800/30 transition"
+                          key={b.id}
+                        >
+                          <td className="p-3 font-mono text-sm text-slate-400">#{b.id}</td>
                           <td className="font-semibold text-white">{b.memberName}</td>
                           <td className="text-slate-300">{b.ptName}</td>
                           <td>
                             <p className="text-white">{fmtDate(b.date)}</p>
-                            <p className="text-xs text-emerald-400">{b.start}–{b.end}</p>
+                            <p className="text-sm text-emerald-400">
+                              {b.start}–{b.end}
+                            </p>
                           </td>
                           <td>
                             <span
-                              className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                              className={`rounded-full px-2.5 py-1 text-sm font-semibold ${
                                 b.status === 'CONFIRMED' || b.status === 'APPROVED'
                                   ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                                   : b.status === 'PENDING'
@@ -724,7 +792,7 @@ export default function StaffDashboard() {
                                 Hủy booking
                               </button>
                             ) : (
-                              <span className="text-xs text-slate-500">Không có thao tác</span>
+                              <span className="text-sm text-slate-500">Không có thao tác</span>
                             )}
                           </td>
                         </tr>
@@ -732,13 +800,19 @@ export default function StaffDashboard() {
                     </tbody>
                   </table>
                   {isLoadingApi ? (
-                    <p className="py-12 text-center text-sm text-slate-400">Đang tải lịch đặt phòng / PT từ máy chủ…</p>
+                    <p className="py-12 text-center text-sm text-slate-400">
+                      Đang tải lịch đặt phòng / PT từ máy chủ…
+                    </p>
                   ) : dbBookings.length === 0 ? (
                     <div className="py-12 text-center">
-                      <p className="text-base font-semibold text-slate-300">Chưa có dữ liệu lịch đặt phòng / PT trên máy chủ</p>
+                      <p className="text-base font-semibold text-slate-300">
+                        Chưa có dữ liệu lịch đặt phòng / PT trên máy chủ
+                      </p>
                     </div>
                   ) : filteredBookings.length === 0 ? (
-                    <p className="py-12 text-center text-sm text-slate-400">Không có booking nào phù hợp với bộ lọc.</p>
+                    <p className="py-12 text-center text-sm text-slate-400">
+                      Không có booking nào phù hợp với bộ lọc.
+                    </p>
                   ) : null}
                 </div>
               </>
@@ -747,192 +821,269 @@ export default function StaffDashboard() {
         )}
 
         {/* TAB PHẢN ÁNH DỊCH VỤ - PHÂN BIỆT RÕ 2 KHU VỰC: HỘI VIÊN VÀ PT */}
-        {tab === "payments" && (() => {
-          const visiblePayments = payments.filter((p) => {
-            const matchStatus = paymentFilter === 'ALL' || p.status === paymentFilter
-            const matchQuery = !paymentSearch.trim() || `${p.code} ${p.memberName} ${p.memberPhone} ${p.planName}`.toLowerCase().includes(paymentSearch.toLowerCase())
-            return matchStatus && matchQuery
-          })
-          const pendingCount = payments.filter((p) => p.status === 'PENDING').length
-          const pendingTotal = payments.filter((p) => p.status === 'PENDING').reduce((s, p) => s + Number(p.amount || 0), 0)
-          const paidTotal = payments.filter((p) => p.status === 'PAID').reduce((s, p) => s + Number(p.amount || 0), 0)
-          const refundedTotal = payments.filter((p) => p.status === 'REFUNDED').reduce((s, p) => s + Number(p.amount || 0), 0)
+        {tab === 'payments' &&
+          (() => {
+            const visiblePayments = payments.filter((p) => {
+              const matchStatus = paymentFilter === 'ALL' || p.status === paymentFilter
+              const matchQuery =
+                !paymentSearch.trim() ||
+                `${p.code} ${p.memberName} ${p.memberPhone} ${p.planName}`
+                  .toLowerCase()
+                  .includes(paymentSearch.toLowerCase())
+              return matchStatus && matchQuery
+            })
+            const pendingCount = payments.filter((p) => p.status === 'PENDING').length
+            const pendingTotal = payments
+              .filter((p) => p.status === 'PENDING')
+              .reduce((s, p) => s + Number(p.amount || 0), 0)
+            const paidTotal = payments
+              .filter((p) => p.status === 'PAID')
+              .reduce((s, p) => s + Number(p.amount || 0), 0)
+            const refundedTotal = payments
+              .filter((p) => p.status === 'REFUNDED')
+              .reduce((s, p) => s + Number(p.amount || 0), 0)
 
-          return (
-            <div className="space-y-6">
-              {/* Thẻ thống kê nhanh */}
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
-                  <p className="text-xs font-bold tracking-wider text-amber-400">CHỜ THU TIỀN (PENDING)</p>
-                  <strong className="mt-2 block text-2xl font-black text-white">{money(pendingTotal)}</strong>
-                  <p className="mt-1 text-xs text-amber-300">{pendingCount} hóa đơn đang chờ lễ tân xác nhận</p>
-                </div>
-                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5">
-                  <p className="text-xs font-bold tracking-wider text-emerald-400">ĐÃ THU THỰC TẾ (PAID)</p>
-                  <strong className="mt-2 block text-2xl font-black text-white">{money(paidTotal)}</strong>
-                  <p className="mt-1 text-xs text-emerald-300">Tổng doanh thu gói đã vào tài khoản</p>
-                </div>
-                <div className="rounded-2xl border border-purple-500/30 bg-purple-500/10 p-5">
-                  <p className="text-xs font-bold tracking-wider text-purple-400">ĐÃ HOÀN TIỀN (REFUNDED)</p>
-                  <strong className="mt-2 block text-2xl font-black text-white">{money(refundedTotal)}</strong>
-                  <p className="mt-1 text-xs text-purple-300">Tổng tiền đã hoàn trả cho khách</p>
-                </div>
-              </div>
-
-              {/* Bộ lọc & tìm kiếm */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4">
-                <div className="flex flex-1 flex-wrap items-center gap-3 min-w-[280px]">
-                  <input
-                    type="text"
-                    className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500"
-                    placeholder="🔍 Tìm theo mã HĐ, tên hội viên, SĐT..."
-                    value={paymentSearch}
-                    onChange={(e) => setPaymentSearch(e.target.value)}
-                  />
-                  <select
-                    className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                    value={paymentFilter}
-                    onChange={(e) => setPaymentFilter(e.target.value)}
-                  >
-                    <option value="ALL">Tất cả trạng thái</option>
-                    <option value="PENDING">Chờ thu tiền (PENDING)</option>
-                    <option value="PAID">Đã thanh toán (PAID)</option>
-                    <option value="REFUNDED">Đã hoàn tiền (REFUNDED)</option>
-                    <option value="FAILED">Thất bại (FAILED)</option>
-                  </select>
-                </div>
-                <button className="btn-secondary text-xs px-3 py-2" onClick={loadPayments} disabled={loadingPayments}>
-                  {loadingPayments ? 'Đang tải…' : '🔄 Làm mới'}
-                </button>
-              </div>
-
-              {/* Bảng danh sách hóa đơn */}
-              <div className="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-900">
-                <table className="w-full text-left text-sm text-slate-200">
-                  <thead className="border-b border-slate-700 bg-slate-950/60 text-xs text-slate-400">
-                    <tr>
-                      <th className="p-3">Mã HĐ</th>
-                      <th>Hội viên</th>
-                      <th>Gói tập</th>
-                      <th>Số tiền</th>
-                      <th>Phương thức</th>
-                      <th>Ngày tạo</th>
-                      <th>Trạng thái</th>
-                      <th className="text-right p-3">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visiblePayments.map((p) => {
-                      const isPending = p.status === 'PENDING';
-                      const isPaid = p.status === 'PAID';
-                      const isRefunded = p.status === 'REFUNDED';
-                      return (
-                        <tr key={p.id} className="border-b border-slate-800 hover:bg-slate-800/40">
-                          <td className="p-3 font-mono text-xs font-bold text-slate-300">{p.code}</td>
-                          <td>
-                            <strong className="block text-white">{p.memberName}</strong>
-                            <span className="text-xs text-slate-400">{p.memberPhone || '—'}</span>
-                          </td>
-                          <td>{p.planName}</td>
-                          <td className="font-semibold text-emerald-300">{money(p.amount)}</td>
-                          <td>
-                            <span className="text-xs text-slate-300">
-                              {p.method === 'CASH' ? 'Tiền mặt' : p.method === 'TRANSFER' ? 'Chuyển khoản' : 'Ví/Thẻ'}
-                            </span>
-                          </td>
-                          <td className="text-xs text-slate-400">{p.createdDate || p.paidDate || '—'}</td>
-                          <td>
-                            <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                              isPending ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
-                              isPaid ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
-                              isRefunded ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' :
-                              'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                            }`}>
-                              {isPending ? 'Chờ thu' : isPaid ? 'Đã thu' : isRefunded ? 'Đã hoàn' : 'Thất bại'}
-                            </span>
-                          </td>
-                          <td className="p-3 text-right">
-                            {isPending && (
-                              <button
-                                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 transition"
-                                onClick={() => handleConfirmPayment(p)}
-                                disabled={paymentActionLoading}
-                              >
-                                ✓ Xác nhận đã thu
-                              </button>
-                            )}
-                            {isPaid && (
-                              <button
-                                className="rounded-lg border border-rose-500/50 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-300 hover:bg-rose-500/20 transition"
-                                onClick={() => { setRefundModal(p); setRefundReason(''); }}
-                                disabled={paymentActionLoading}
-                              >
-                                ↩ Hoàn tiền
-                              </button>
-                            )}
-                            {!isPending && !isPaid && (
-                              <span className="text-xs text-slate-500">—</span>
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-                {!visiblePayments.length && !loadingPayments && (
-                  <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy giao dịch nào phù hợp.</p>
-                )}
-              </div>
-
-              {/* Modal hoàn tiền */}
-              {refundModal && (
-                <div className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
-                  <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
-                    <h3 className="text-lg font-bold text-white">Hoàn tiền hóa đơn {refundModal.code}</h3>
-                    <p className="mt-1 text-xs text-slate-400">
-                      Hội viên: <strong className="text-white">{refundModal.memberName}</strong> • Số tiền: <strong className="text-rose-400">{money(refundModal.amount)}</strong>
+            return (
+              <div className="space-y-6">
+                {/* Thẻ thống kê nhanh */}
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
+                    <p className="text-sm font-bold tracking-wider text-amber-400">
+                      CHỜ THU TIỀN (PENDING)
                     </p>
-                    <p className="mt-3 text-xs text-rose-300/90 leading-relaxed bg-rose-500/10 p-3 rounded-xl border border-rose-500/20">
-                      ⚠️ Lưu ý: Khi hoàn tiền, gói tập <strong>{refundModal.planName}</strong> của hội viên sẽ lập tức bị hủy bỏ (CANCELLED) và ghi nhận vào lịch sử kiểm toán hệ thống.
+                    <strong className="mt-2 block text-2xl font-black text-white">
+                      {money(pendingTotal)}
+                    </strong>
+                    <p className="mt-1 text-sm text-amber-300">
+                      {pendingCount} hóa đơn đang chờ lễ tân xác nhận
                     </p>
-                    <div className="mt-4">
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">Lý do hoàn tiền:</label>
-                      <textarea
-                        className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-sm text-white placeholder-slate-500"
-                        rows="3"
-                        placeholder="Nhập lý do khách yêu cầu hoàn tiền..."
-                        value={refundReason}
-                        onChange={(e) => setRefundReason(e.target.value)}
-                      />
-                    </div>
-                    <div className="mt-6 flex justify-end gap-3">
-                      <button className="btn-secondary text-xs px-4 py-2" onClick={() => setRefundModal(null)} disabled={paymentActionLoading}>Hủy bỏ</button>
-                      <button className="btn-primary text-xs px-4 py-2 bg-rose-600 hover:bg-rose-500" onClick={handleRefundPayment} disabled={paymentActionLoading}>
-                        {paymentActionLoading ? 'Đang xử lý…' : 'Xác nhận hoàn tiền'}
-                      </button>
-                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5">
+                    <p className="text-sm font-bold tracking-wider text-emerald-400">
+                      ĐÃ THU THỰC TẾ (PAID)
+                    </p>
+                    <strong className="mt-2 block text-2xl font-black text-white">
+                      {money(paidTotal)}
+                    </strong>
+                    <p className="mt-1 text-sm text-emerald-300">
+                      Tổng doanh thu gói đã vào tài khoản
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-purple-500/30 bg-purple-500/10 p-5">
+                    <p className="text-sm font-bold tracking-wider text-purple-400">
+                      ĐÃ HOÀN TIỀN (REFUNDED)
+                    </p>
+                    <strong className="mt-2 block text-2xl font-black text-white">
+                      {money(refundedTotal)}
+                    </strong>
+                    <p className="mt-1 text-sm text-purple-300">Tổng tiền đã hoàn trả cho khách</p>
                   </div>
                 </div>
-              )}
-            </div>
-          )
-        })()}
 
-        {tab === "feedback" && (
+                {/* Bộ lọc & tìm kiếm */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4">
+                  <div className="flex flex-1 flex-wrap items-center gap-3 min-w-[280px]">
+                    <input
+                      type="text"
+                      className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500"
+                      placeholder="🔍 Tìm theo mã HĐ, tên hội viên, SĐT..."
+                      value={paymentSearch}
+                      onChange={(e) => setPaymentSearch(e.target.value)}
+                    />
+                    <select
+                      className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                      value={paymentFilter}
+                      onChange={(e) => setPaymentFilter(e.target.value)}
+                    >
+                      <option value="ALL">Tất cả trạng thái</option>
+                      <option value="PENDING">Chờ thu tiền (PENDING)</option>
+                      <option value="PAID">Đã thanh toán (PAID)</option>
+                      <option value="REFUNDED">Đã hoàn tiền (REFUNDED)</option>
+                      <option value="FAILED">Thất bại (FAILED)</option>
+                    </select>
+                  </div>
+                  <button
+                    className="btn-secondary text-sm px-3 py-2"
+                    onClick={loadPayments}
+                    disabled={loadingPayments}
+                  >
+                    {loadingPayments ? 'Đang tải…' : '🔄 Làm mới'}
+                  </button>
+                </div>
+
+                {/* Bảng danh sách hóa đơn */}
+                <div className="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-900">
+                  <table className="w-full text-left text-sm text-slate-200">
+                    <thead className="border-b border-slate-700 bg-slate-950/60 text-sm text-slate-400">
+                      <tr>
+                        <th className="p-3">Mã HĐ</th>
+                        <th>Hội viên</th>
+                        <th>Gói tập</th>
+                        <th>Số tiền</th>
+                        <th>Phương thức</th>
+                        <th>Ngày tạo</th>
+                        <th>Trạng thái</th>
+                        <th className="text-right p-3">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visiblePayments.map((p) => {
+                        const isPending = p.status === 'PENDING'
+                        const isPaid = p.status === 'PAID'
+                        const isRefunded = p.status === 'REFUNDED'
+                        return (
+                          <tr
+                            key={p.id}
+                            className="border-b border-slate-800 hover:bg-slate-800/40"
+                          >
+                            <td className="p-3 font-mono text-sm font-bold text-slate-300">
+                              {p.code}
+                            </td>
+                            <td>
+                              <strong className="block text-white">{p.memberName}</strong>
+                              <span className="text-sm text-slate-400">{p.memberPhone || '—'}</span>
+                            </td>
+                            <td>{p.planName}</td>
+                            <td className="font-semibold text-emerald-300">{money(p.amount)}</td>
+                            <td>
+                              <span className="text-sm text-slate-300">
+                                {p.method === 'CASH'
+                                  ? 'Tiền mặt'
+                                  : p.method === 'TRANSFER'
+                                    ? 'Chuyển khoản'
+                                    : 'Ví/Thẻ'}
+                              </span>
+                            </td>
+                            <td className="text-sm text-slate-400">
+                              {p.createdDate || p.paidDate || '—'}
+                            </td>
+                            <td>
+                              <span
+                                className={`inline-block rounded-full px-2.5 py-0.5 text-sm font-semibold ${
+                                  isPending
+                                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                    : isPaid
+                                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                      : isRefunded
+                                        ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+                                        : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                                }`}
+                              >
+                                {isPending
+                                  ? 'Chờ thu'
+                                  : isPaid
+                                    ? 'Đã thu'
+                                    : isRefunded
+                                      ? 'Đã hoàn'
+                                      : 'Thất bại'}
+                              </span>
+                            </td>
+                            <td className="p-3 text-right">
+                              {isPending && (
+                                <button
+                                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-emerald-500 transition"
+                                  onClick={() => handleConfirmPayment(p)}
+                                  disabled={paymentActionLoading}
+                                >
+                                  ✓ Xác nhận đã thu
+                                </button>
+                              )}
+                              {isPaid && (
+                                <button
+                                  className="rounded-lg border border-rose-500/50 bg-rose-500/10 px-3 py-1.5 text-sm font-bold text-rose-300 hover:bg-rose-500/20 transition"
+                                  onClick={() => {
+                                    setRefundModal(p)
+                                    setRefundReason('')
+                                  }}
+                                  disabled={paymentActionLoading}
+                                >
+                                  ↩ Hoàn tiền
+                                </button>
+                              )}
+                              {!isPending && !isPaid && (
+                                <span className="text-sm text-slate-500">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                  {!visiblePayments.length && !loadingPayments && (
+                    <p className="py-12 text-center text-sm text-slate-400">
+                      Không tìm thấy giao dịch nào phù hợp.
+                    </p>
+                  )}
+                </div>
+
+                {/* Modal hoàn tiền */}
+                {refundModal && (
+                  <div className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+                    <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
+                      <h3 className="text-lg font-bold text-white">
+                        Hoàn tiền hóa đơn {refundModal.code}
+                      </h3>
+                      <p className="mt-1 text-sm text-slate-400">
+                        Hội viên: <strong className="text-white">{refundModal.memberName}</strong> •
+                        Số tiền:{' '}
+                        <strong className="text-rose-400">{money(refundModal.amount)}</strong>
+                      </p>
+                      <p className="mt-3 text-sm text-rose-300/90 leading-relaxed bg-rose-500/10 p-3 rounded-xl border border-rose-500/20">
+                        ⚠️ Lưu ý: Khi hoàn tiền, gói tập <strong>{refundModal.planName}</strong> của
+                        hội viên sẽ lập tức bị hủy bỏ (CANCELLED) và ghi nhận vào lịch sử kiểm toán
+                        hệ thống.
+                      </p>
+                      <div className="mt-4">
+                        <label className="block text-sm font-semibold text-slate-300 mb-1">
+                          Lý do hoàn tiền:
+                        </label>
+                        <textarea
+                          className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-sm text-white placeholder-slate-500"
+                          rows="3"
+                          placeholder="Nhập lý do khách yêu cầu hoàn tiền..."
+                          value={refundReason}
+                          onChange={(e) => setRefundReason(e.target.value)}
+                        />
+                      </div>
+                      <div className="mt-6 flex justify-end gap-3">
+                        <button
+                          className="btn-secondary text-sm px-4 py-2"
+                          onClick={() => setRefundModal(null)}
+                          disabled={paymentActionLoading}
+                        >
+                          Hủy bỏ
+                        </button>
+                        <button
+                          className="btn-primary text-sm px-4 py-2 bg-rose-600 hover:bg-rose-500"
+                          onClick={handleRefundPayment}
+                          disabled={paymentActionLoading}
+                        >
+                          {paymentActionLoading ? 'Đang xử lý…' : 'Xác nhận hoàn tiền'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })()}
+
+        {tab === 'feedback' && (
           <section className={panel}>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
               <div>
                 <h2 className="text-xl font-bold text-white">Hộp thư phản ánh dịch vụ</h2>
-                <p className="mt-1 text-xs text-slate-400">
-                  Phân loại tin nhắn phản ánh dịch vụ từ Hội viên và Huấn luyện viên (PT) đến Ban Quản lý.
+                <p className="mt-1 text-sm text-slate-400">
+                  Phân loại tin nhắn phản ánh dịch vụ từ Hội viên và Huấn luyện viên (PT) đến Ban
+                  Quản lý.
                 </p>
               </div>
               <button
                 onClick={async () => {
                   try {
                     const [mThreads, pThreads] = await Promise.all([
-                      api.staffFeedbackThreads("MEMBER").catch(() => []),
-                      api.staffFeedbackThreads("PT").catch(() => []),
+                      api.staffFeedbackThreads('MEMBER').catch(() => []),
+                      api.staffFeedbackThreads('PT').catch(() => []),
                     ])
                     setMemberThreads(Array.isArray(mThreads) ? mThreads : [])
                     setPtThreads(Array.isArray(pThreads) ? pThreads : [])
@@ -940,9 +1091,9 @@ export default function StaffDashboard() {
                       const msgs = await api.staffFeedbackMessages(activeThread.accountId)
                       setThreadMessages(Array.isArray(msgs) ? msgs : [])
                     }
-                    notify("Đã làm mới dữ liệu phản ánh.")
-                  } catch (e) {
-                    notify("Không thể làm mới danh sách.", true)
+                    notify('Đã làm mới dữ liệu phản ánh.')
+                  } catch {
+                    notify('Không thể làm mới danh sách.', true)
                   }
                 }}
                 className={secondary}
@@ -956,35 +1107,35 @@ export default function StaffDashboard() {
             <div className="mb-4 flex flex-wrap gap-2 border-b border-slate-800 pb-3">
               <button
                 onClick={() => {
-                  setFeedbackRoleTab("MEMBER")
+                  setFeedbackRoleTab('MEMBER')
                   setActiveThread(null)
                   setThreadMessages([])
                 }}
                 className={`${button} flex items-center gap-2 ${
-                  feedbackRoleTab === "MEMBER"
-                    ? "bg-emerald-500 text-white font-bold shadow-md shadow-emerald-500/20"
-                    : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                  feedbackRoleTab === 'MEMBER'
+                    ? 'bg-emerald-500 text-white font-bold shadow-md shadow-emerald-500/20'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
                 }`}
               >
                 <span>👤 Tin nhắn phản ánh từ Hội viên</span>
-                <span className="rounded-full bg-slate-900/80 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
+                <span className="rounded-full bg-slate-900/80 px-2.5 py-0.5 text-sm font-bold text-emerald-300">
                   {memberThreads.length}
                 </span>
               </button>
               <button
                 onClick={() => {
-                  setFeedbackRoleTab("PT")
+                  setFeedbackRoleTab('PT')
                   setActiveThread(null)
                   setThreadMessages([])
                 }}
                 className={`${button} flex items-center gap-2 ${
-                  feedbackRoleTab === "PT"
-                    ? "bg-amber-500 text-white font-bold shadow-md shadow-amber-500/20"
-                    : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                  feedbackRoleTab === 'PT'
+                    ? 'bg-amber-500 text-white font-bold shadow-md shadow-amber-500/20'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
                 }`}
               >
                 <span>🏋️ Tin nhắn phản ánh từ PT</span>
-                <span className="rounded-full bg-slate-900/80 px-2.5 py-0.5 text-xs font-bold text-amber-300">
+                <span className="rounded-full bg-slate-900/80 px-2.5 py-0.5 text-sm font-bold text-amber-300">
                   {ptThreads.length}
                 </span>
               </button>
@@ -997,15 +1148,16 @@ export default function StaffDashboard() {
                 <div className="mb-3">
                   <input
                     className={input}
-                    placeholder={`🔍 Tìm ${feedbackRoleTab === "MEMBER" ? "hội viên" : "HLV"} phản ánh...`}
+                    placeholder={`🔍 Tìm ${feedbackRoleTab === 'MEMBER' ? 'hội viên' : 'HLV'} phản ánh...`}
                     value={feedbackSearch}
                     onChange={(e) => setFeedbackSearch(e.target.value)}
                   />
                 </div>
                 <div className="flex-1 overflow-y-auto space-y-2 pr-1 max-h-[500px]">
                   {currentThreads.length === 0 ? (
-                    <div className="py-12 text-center text-xs text-slate-500">
-                      Chưa có phản ánh nào từ {feedbackRoleTab === "MEMBER" ? "hội viên" : "huấn luyện viên"}.
+                    <div className="py-12 text-center text-sm text-slate-500">
+                      Chưa có phản ánh nào từ{' '}
+                      {feedbackRoleTab === 'MEMBER' ? 'hội viên' : 'huấn luyện viên'}.
                     </div>
                   ) : (
                     currentThreads.map((thread) => {
@@ -1016,19 +1168,21 @@ export default function StaffDashboard() {
                           onClick={() => selectThread(thread)}
                           className={`p-3 rounded-xl cursor-pointer border transition text-left ${
                             isSelected
-                              ? "border-emerald-500/60 bg-emerald-500/10 shadow-sm"
-                              : "border-slate-800/80 bg-slate-900/60 hover:bg-slate-800/50 hover:border-slate-700"
+                              ? 'border-emerald-500/60 bg-emerald-500/10 shadow-sm'
+                              : 'border-slate-800/80 bg-slate-900/60 hover:bg-slate-800/50 hover:border-slate-700'
                           }`}
                         >
                           <div className="flex justify-between items-start gap-1">
-                            <strong className="text-sm font-semibold text-white truncate">{thread.name}</strong>
-                            <span className="text-[10px] text-slate-500 whitespace-nowrap">
-                              {thread.lastMessageAt ? fmtDate(thread.lastMessageAt) : ""}
+                            <strong className="text-sm font-semibold text-white truncate">
+                              {thread.name}
+                            </strong>
+                            <span className="text-sm text-slate-500 whitespace-nowrap">
+                              {thread.lastMessageAt ? fmtDate(thread.lastMessageAt) : ''}
                             </span>
                           </div>
-                          <p className="text-xs text-slate-400 mt-0.5 truncate">{thread.email}</p>
-                          <p className="text-xs text-slate-300 mt-2 line-clamp-1 italic">
-                            "{thread.lastMessage || "Chưa có nội dung"}"
+                          <p className="text-sm text-slate-400 mt-0.5 truncate">{thread.email}</p>
+                          <p className="text-sm text-slate-300 mt-2 line-clamp-1 italic">
+                            "{thread.lastMessage || 'Chưa có nội dung'}"
                           </p>
                         </div>
                       )
@@ -1045,22 +1199,25 @@ export default function StaffDashboard() {
                       <div>
                         <div className="flex items-center gap-2">
                           <strong className="text-white text-base">{activeThread.name}</strong>
-                          <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${
-                            activeThread.role === "MEMBER"
-                              ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                              : "border border-amber-500/30 bg-amber-500/10 text-amber-400"
-                          }`}>
-                            {activeThread.role === "MEMBER" ? "Hội viên" : "Huấn luyện viên"}
+                          <span
+                            className={`text-sm px-2.5 py-0.5 rounded-full font-semibold ${
+                              activeThread.role === 'MEMBER'
+                                ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                                : 'border border-amber-500/30 bg-amber-500/10 text-amber-400'
+                            }`}
+                          >
+                            {activeThread.role === 'MEMBER' ? 'Hội viên' : 'Huấn luyện viên'}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          Email: {activeThread.email} {activeThread.phone ? `· SĐT: ${activeThread.phone}` : ""}
+                        <p className="text-sm text-slate-400 mt-0.5">
+                          Email: {activeThread.email}{' '}
+                          {activeThread.phone ? `· SĐT: ${activeThread.phone}` : ''}
                         </p>
                       </div>
                       <button
                         onClick={() => selectThread(activeThread)}
                         className={secondary}
-                        style={{ padding: "4px 10px", fontSize: 12 }}
+                        style={{ padding: '4px 10px', fontSize: 12 }}
                       >
                         ↻ Nạp lại
                       </button>
@@ -1068,9 +1225,13 @@ export default function StaffDashboard() {
 
                     <div className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[420px]">
                       {isLoadingMessages ? (
-                        <p className="text-center text-xs text-slate-500 py-10">Đang tải tin nhắn…</p>
+                        <p className="text-center text-sm text-slate-500 py-10">
+                          Đang tải tin nhắn…
+                        </p>
                       ) : threadMessages.length === 0 ? (
-                        <p className="text-center text-xs text-slate-500 py-10">Chưa có tin nhắn trong cuộc trò chuyện này.</p>
+                        <p className="text-center text-sm text-slate-500 py-10">
+                          Chưa có tin nhắn trong cuộc trò chuyện này.
+                        </p>
                       ) : (
                         threadMessages.map((msg) => {
                           const isStaff = msg.isStaffReply || msg.staffReply
@@ -1078,17 +1239,20 @@ export default function StaffDashboard() {
                             <div
                               key={msg.id}
                               className={`flex flex-col max-w-[80%] ${
-                                isStaff ? "ml-auto items-end" : "mr-auto items-start"
+                                isStaff ? 'ml-auto items-end' : 'mr-auto items-start'
                               }`}
                             >
-                              <span className="text-[11px] text-slate-400 mb-1">
-                                {isStaff ? `🛡️ ${msg.senderName || "Staff FitHub"}` : msg.senderName} · {fmtDate(msg.createdAt)}
+                              <span className="text-sm text-slate-400 mb-1">
+                                {isStaff
+                                  ? `🛡️ ${msg.senderName || 'Staff FitHub'}`
+                                  : msg.senderName}{' '}
+                                · {fmtDate(msg.createdAt)}
                               </span>
                               <div
                                 className={`p-3 rounded-2xl text-sm leading-relaxed ${
                                   isStaff
-                                    ? "bg-emerald-500 text-white font-medium rounded-tr-sm shadow-sm"
-                                    : "bg-slate-800 text-slate-100 border border-slate-700/80 rounded-tl-sm shadow-sm"
+                                    ? 'bg-emerald-500 text-white font-medium rounded-tr-sm shadow-sm'
+                                    : 'bg-slate-800 text-slate-100 border border-slate-700/80 rounded-tl-sm shadow-sm'
                                 }`}
                               >
                                 {msg.content}
@@ -1099,7 +1263,10 @@ export default function StaffDashboard() {
                       )}
                     </div>
 
-                    <form onSubmit={handleSendReply} className="p-3 border-t border-slate-800 bg-slate-900/70 flex gap-2">
+                    <form
+                      onSubmit={handleSendReply}
+                      className="p-3 border-t border-slate-800 bg-slate-900/70 flex gap-2"
+                    >
                       <input
                         className={input}
                         placeholder={`Nhập phản hồi gửi đến ${activeThread.name}...`}
@@ -1112,7 +1279,7 @@ export default function StaffDashboard() {
                         disabled={isSendingReply || !replyContent.trim()}
                         className={primary}
                       >
-                        {isSendingReply ? "Đang gửi…" : "Gửi phản hồi"}
+                        {isSendingReply ? 'Đang gửi…' : 'Gửi phản hồi'}
                       </button>
                     </form>
                   </>
@@ -1120,9 +1287,13 @@ export default function StaffDashboard() {
                   <div className="flex-1 grid place-items-center p-8 text-center text-slate-500">
                     <div>
                       <div className="text-4xl mb-2">💬</div>
-                      <p className="text-sm font-medium text-slate-300">Chọn một cuộc trò chuyện để mở khung chat</p>
-                      <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                        Chọn một phản ánh từ danh sách {feedbackRoleTab === "MEMBER" ? "Hội viên" : "Huấn luyện viên"} bên trái để xem nội dung và gửi phản hồi.
+                      <p className="text-sm font-medium text-slate-300">
+                        Chọn một cuộc trò chuyện để mở khung chat
+                      </p>
+                      <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
+                        Chọn một phản ánh từ danh sách{' '}
+                        {feedbackRoleTab === 'MEMBER' ? 'Hội viên' : 'Huấn luyện viên'} bên trái để
+                        xem nội dung và gửi phản hồi.
                       </p>
                     </div>
                   </div>

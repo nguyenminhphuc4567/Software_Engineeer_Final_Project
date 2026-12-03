@@ -1,5 +1,3 @@
-import React from 'react'
-
 /**
  * Bộ biểu tượng điều hướng Claymorphism đồng bộ theme Concrete của FitHub
  * Thiết kế thủ công dạng 3D đất sét mềm, bóng đổ và điểm sáng nổi,
@@ -25,9 +23,22 @@ export default function ClayNavIcon({ name, active = false, size = 22, className
               fill={`url(#homeRoof_${s})`}
             />
             {/* Cửa sổ áp mái */}
-            <circle cx="16" cy="11.2" r="1.8" fill={active ? '#18181b' : '#a8a092'} fillOpacity={active ? '0.35' : '0.45'} />
+            <circle
+              cx="16"
+              cy="11.2"
+              r="1.8"
+              fill={active ? '#18181b' : '#a8a092'}
+              fillOpacity={active ? '0.35' : '0.45'}
+            />
             {/* Cửa chính ngọc lục bảo */}
-            <rect x="12.5" y="17.5" width="7" height="9.5" rx="2.8" fill={`url(#clayEmerald_${s})`} />
+            <rect
+              x="12.5"
+              y="17.5"
+              width="7"
+              height="9.5"
+              rx="2.8"
+              fill={`url(#clayEmerald_${s})`}
+            />
             <circle cx="17.2" cy="22" r="0.8" fill="#ffffff" fillOpacity="0.95" />
           </g>
         )
@@ -49,7 +60,13 @@ export default function ClayNavIcon({ name, active = false, size = 22, className
             {/* Vành kính lúp nổi */}
             <circle cx="13" cy="13" r="8.8" fill={`url(#searchRim_${s})`} />
             {/* Rãnh bóng kính */}
-            <circle cx="13" cy="13" r="6" fill={active ? '#18181b' : '#887f6e'} fillOpacity="0.22" />
+            <circle
+              cx="13"
+              cy="13"
+              r="6"
+              fill={active ? '#18181b' : '#887f6e'}
+              fillOpacity="0.22"
+            />
             {/* Tròng kính ngọc lục bảo bóng bẩy */}
             <circle cx="13" cy="13" r="5.4" fill={`url(#clayEmerald_${s})`} />
             {/* Vệt sáng bóng */}
@@ -79,9 +96,25 @@ export default function ClayNavIcon({ name, active = false, size = 22, className
             <circle cx="16" cy="22.5" r="0.8" fill="#a8a092" fillOpacity="0.5" />
             <circle cx="9.5" cy="16" r="0.8" fill="#a8a092" fillOpacity="0.5" />
             {/* Kim giờ (hướng 10h) */}
-            <line x1="16" y1="16" x2="11.5" y2="12.5" stroke={`url(#clayEmerald_${s})`} strokeWidth="2.4" strokeLinecap="round" />
+            <line
+              x1="16"
+              y1="16"
+              x2="11.5"
+              y2="12.5"
+              stroke={`url(#clayEmerald_${s})`}
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
             {/* Kim phút (hướng 2h) */}
-            <line x1="16" y1="16" x2="21" y2="12" stroke={`url(#clayEmerald_${s})`} strokeWidth="2" strokeLinecap="round" />
+            <line
+              x1="16"
+              y1="16"
+              x2="21"
+              y2="12"
+              stroke={`url(#clayEmerald_${s})`}
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
             {/* Chốt tâm */}
             <circle cx="16" cy="16" r="1.6" fill={active ? '#18181b' : '#27272a'} />
             <circle cx="15.5" cy="15.5" r="0.5" fill="#ffffff" fillOpacity="0.9" />
@@ -103,12 +136,52 @@ export default function ClayNavIcon({ name, active = false, size = 22, className
             <rect x="9.5" y="4.5" width="2.6" height="5.5" rx="1.3" fill={`url(#calRing_${s})`} />
             <rect x="19.9" y="4.5" width="2.6" height="5.5" rx="1.3" fill={`url(#calRing_${s})`} />
             {/* Các ô ngày dạng viên sỏi mềm */}
-            <rect x="9" y="17" width="3.2" height="2.4" rx="1.1" fill="#8c8273" fillOpacity="0.45" />
-            <rect x="14.4" y="17" width="3.2" height="2.4" rx="1.1" fill="#8c8273" fillOpacity="0.45" />
-            <rect x="19.8" y="17" width="3.2" height="2.4" rx="1.1" fill="#8c8273" fillOpacity="0.45" />
-            <rect x="9" y="21" width="3.2" height="2.4" rx="1.1" fill="#8c8273" fillOpacity="0.45" />
+            <rect
+              x="9"
+              y="17"
+              width="3.2"
+              height="2.4"
+              rx="1.1"
+              fill="#8c8273"
+              fillOpacity="0.45"
+            />
+            <rect
+              x="14.4"
+              y="17"
+              width="3.2"
+              height="2.4"
+              rx="1.1"
+              fill="#8c8273"
+              fillOpacity="0.45"
+            />
+            <rect
+              x="19.8"
+              y="17"
+              width="3.2"
+              height="2.4"
+              rx="1.1"
+              fill="#8c8273"
+              fillOpacity="0.45"
+            />
+            <rect
+              x="9"
+              y="21"
+              width="3.2"
+              height="2.4"
+              rx="1.1"
+              fill="#8c8273"
+              fillOpacity="0.45"
+            />
             <rect x="14.4" y="21" width="3.2" height="2.4" rx="1.1" fill="#10b981" />
-            <rect x="19.8" y="21" width="3.2" height="2.4" rx="1.1" fill="#8c8273" fillOpacity="0.45" />
+            <rect
+              x="19.8"
+              y="21"
+              width="3.2"
+              height="2.4"
+              rx="1.1"
+              fill="#8c8273"
+              fillOpacity="0.45"
+            />
           </g>
         )
 
@@ -137,8 +210,24 @@ export default function ClayNavIcon({ name, active = false, size = 22, className
             {/* Đồng hồ nền (lệch nhẹ sang góc trên-trái) */}
             <circle cx="13.5" cy="13.5" r="9.5" fill={`url(#clockRim_${s})`} />
             <circle cx="13.5" cy="13.5" r="7" fill={`url(#clockFace_${s})`} />
-            <line x1="13.5" y1="13.5" x2="10.2" y2="10.5" stroke={`url(#clayEmerald_${s})`} strokeWidth="2" strokeLinecap="round" />
-            <line x1="13.5" y1="13.5" x2="17.2" y2="10.5" stroke={`url(#clayEmerald_${s})`} strokeWidth="1.6" strokeLinecap="round" />
+            <line
+              x1="13.5"
+              y1="13.5"
+              x2="10.2"
+              y2="10.5"
+              stroke={`url(#clayEmerald_${s})`}
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <line
+              x1="13.5"
+              y1="13.5"
+              x2="17.2"
+              y2="10.5"
+              stroke={`url(#clayEmerald_${s})`}
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
             <circle cx="13.5" cy="13.5" r="1.3" fill={active ? '#18181b' : '#27272a'} />
 
             {/* Túi hàng mini ở góc phải dưới */}

@@ -4,14 +4,25 @@ import { useAuth } from './AuthContext'
 
 const MembershipContext = createContext(null)
 
-export const EMPTY_MEMBERSHIP = { planName: '', status: 'NONE', startDate: '', endDate: '', remainingSessions: 0, totalSessions: 0 }
+export const EMPTY_MEMBERSHIP = {
+  planName: '',
+  status: 'NONE',
+  startDate: '',
+  endDate: '',
+  remainingSessions: 0,
+  totalSessions: 0,
+}
 
 // Hình dạng cũ mà các màn hiện có (đặt lịch, thanh điều hướng...) đang dùng
 export function toLegacy(m) {
   if (!m) return EMPTY_MEMBERSHIP
   return {
-    planName: m.planName, status: m.status, startDate: m.startDate, endDate: m.endDate,
-    remainingSessions: m.remainingSessions, totalSessions: m.totalSessions,
+    planName: m.planName,
+    status: m.status,
+    startDate: m.startDate,
+    endDate: m.endDate,
+    remainingSessions: m.remainingSessions,
+    totalSessions: m.totalSessions,
   }
 }
 
@@ -31,14 +42,20 @@ export function MembershipProvider({ children }) {
     try {
       const [m, p] = await Promise.all([api.currentMembership(), api.purchases()])
       if (my !== seq.current) return
-      setMembership(m); setPurchases(p || []); setError(''); setState('ready')
+      setMembership(m)
+      setPurchases(p || [])
+      setError('')
+      setState('ready')
     } catch (e) {
       if (my !== seq.current) return
-      setError(e.message); setState('error')
+      setError(e.message)
+      setState('error')
     }
   }, [isMember])
 
-  useEffect(() => { refresh() }, [refresh])
+  useEffect(() => {
+    refresh()
+  }, [refresh])
 
   // Đăng ký/gia hạn: server tính ngày, số buổi và hóa đơn; client chỉ hiển thị kết quả trả về
   const register = useCallback(async (planId, mode, paymentMethod, simulateFailure = false) => {
@@ -46,12 +63,22 @@ export function MembershipProvider({ children }) {
     seq.current += 1
     setMembership(res.membership)
     setPurchases((list) => [res.purchase, ...list.filter((x) => x.id !== res.purchase.id)])
-    setError(''); setState('ready')
+    setError('')
+    setState('ready')
     return res
   }, [])
 
   const value = useMemo(
-    () => ({ membership, purchases, state, error, refresh, register, loading: state === 'loading', legacy: toLegacy(membership) }),
+    () => ({
+      membership,
+      purchases,
+      state,
+      error,
+      refresh,
+      register,
+      loading: state === 'loading',
+      legacy: toLegacy(membership),
+    }),
     [membership, purchases, state, error, refresh, register],
   )
   return <MembershipContext.Provider value={value}>{children}</MembershipContext.Provider>

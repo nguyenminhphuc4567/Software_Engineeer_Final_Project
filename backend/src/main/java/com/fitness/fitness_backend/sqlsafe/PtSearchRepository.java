@@ -11,6 +11,7 @@ import javax.sql.DataSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import com.fitness.fitness_backend.dto.response.PageResponse;
 
 
 /**
@@ -39,21 +40,15 @@ public class PtSearchRepository {
 	}
 
 	public List<PtSummary> search(PtSearchCriteria c) {
-		MapSqlParameterSource params = new MapSqlParameterSource();
-		StringBuilder sql = new StringBuilder(SELECT);
+		return searchPage(c).items();
+	}
 
-		if (c.keyword() != null) {
-			sql.append(" and (p.full_name ilike :pattern escape '\\' or p.bio ilike :pattern escape '\\')");
-			params.addValue("pattern", LikeEscaper.contains(c.keyword()));
-		}
-		if (c.specialty() != null) {
-			sql.append(" and exists (select 1 from unnest(p.specialties) s where lower(s) = lower(:specialty))");
-			params.addValue("specialty", c.specialty());
-		}
-		if (c.maxPrice() != null) {
-			sql.append(" and p.price <= :maxPrice");
-			params.addValue("maxPrice", c.maxPrice());
-		}
+	public PageResponse<PtSummary> searchPage(PtSearchCriteria c) {
+		MapSqlParameterSource params = new MapSqlParameterSource();
+		StringBuilder where = filters(c, params);
+		Long total = jdbc.queryForObject("select count(*) from pt_profile p where p.is_active = true" + where,
+				params, Long.class);
+		StringBuilder sql = new StringBuilder(SELECT).append(where);
 
 		// Cột ORDER BY chỉ đến từ enum whitelist; hướng sắp xếp là boolean -> hằng "asc"/"desc"
 		sql.append(" order by ").append(c.sort().column()).append(c.ascending() ? " asc" : " desc")
@@ -62,7 +57,7 @@ public class PtSearchRepository {
 		params.addValue("limit", c.size());
 		params.addValue("offset", (long) c.page() * c.size());
 
-		return jdbc.query(sql.toString(), params, (rs, i) -> new PtSummary(
+		List<PtSummary> items = jdbc.query(sql.toString(), params, (rs, i) -> new PtSummary(
 				rs.getLong("account_id"),
 				rs.getString("full_name"),
 				rs.getString("avatar"),
@@ -73,6 +68,22 @@ public class PtSearchRepository {
 				rs.getBigDecimal("rating"),
 				rs.getInt("reviews_count"),
 				rs.getInt("experience_years")));
+		return PageResponse.of(items, total == null ? 0 : total, c.page(), c.size());
+	}
+
+	private static StringBuilder filters(PtSearchCriteria c, MapSqlParameterSource params) {
+		StringBuilder where = new StringBuilder();
+		if (c.keyword() != null) {
+			where.append(" and (p.full_name ilike :pattern escape '\\' or p.bio ilike :pattern escape '\\')");
+			params.addValue("pattern", LikeEscaper.contains(c.keyword()));
+		}
+		if (c.specialty() != null) {
+			where.append(" and exists (select 1 from unnest(p.specialties) s where lower(s) = lower(:specialty))");
+			params.addValue("specialty", c.specialty());
+		}
+		if (c.minPrice() != null) { where.append(" and p.price >= :minPrice"); params.addValue("minPrice", c.minPrice()); }
+		if (c.maxPrice() != null) { where.append(" and p.price <= :maxPrice"); params.addValue("maxPrice", c.maxPrice()); }
+		return where;
 	}
 
 	private static List<String> toList(Array array) throws SQLException {

@@ -11,46 +11,74 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Token phiên ký HMAC-SHA256, dạng {@code v1.<payload>.<chữ ký>} (base64url).
- * Payload: {@code accountId|role|hết hạn (epoch giây)}. Không phụ thuộc thư viện ngoài.
+ * Token ký HMAC-SHA256. Payload có mục đích access/refresh để refresh token không thể dùng gọi API.
  * Server vẫn tra DB mỗi request để chặn tài khoản bị khóa.
  */
 public final class TokenCodec {
 
-	private static final String VERSION = "v1";
+	private static final String VERSION = "v2";
 
 	private static final String HMAC = "HmacSHA256";
 
 	private final byte[] secret;
 
-	private final long ttlSeconds;
+	private final long accessTtlSeconds;
+	private final long refreshTtlSeconds;
 
 	private final Clock clock;
 
 	public TokenCodec(String secret, long ttlSeconds, Clock clock) {
+		this(secret, ttlSeconds, Math.max(ttlSeconds + 1, ttlSeconds * 7), clock);
+	}
+
+	public TokenCodec(String secret, long accessTtlSeconds, long refreshTtlSeconds, Clock clock) {
 		if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
 			throw new IllegalStateException("app.security.token-secret phải dài tối thiểu 32 byte.");
 		}
-		if (ttlSeconds <= 0) {
-			throw new IllegalStateException("app.security.token-ttl-hours phải lớn hơn 0.");
+		if (accessTtlSeconds <= 0 || refreshTtlSeconds <= 0 || accessTtlSeconds >= refreshTtlSeconds) {
+			throw new IllegalStateException("Thời hạn access token phải dương và ngắn hơn refresh token.");
 		}
 		this.secret = secret.getBytes(StandardCharsets.UTF_8);
-		this.ttlSeconds = ttlSeconds;
+		this.accessTtlSeconds = accessTtlSeconds;
+		this.refreshTtlSeconds = refreshTtlSeconds;
 		this.clock = clock;
 	}
 
-	public long expiresAtEpochSecond(long issuedAtEpochSecond) {
-		return issuedAtEpochSecond + ttlSeconds;
+	public long accessExpiresAtEpochSecond(long issuedAtEpochSecond) {
+		return issuedAtEpochSecond + accessTtlSeconds;
 	}
 
+	public long refreshExpiresAtEpochSecond(long issuedAtEpochSecond) {
+		return issuedAtEpochSecond + refreshTtlSeconds;
+	}
+
+	/** Compatibility alias: regular tokens are access tokens. */
+	public long expiresAtEpochSecond(long issuedAtEpochSecond) { return accessExpiresAtEpochSecond(issuedAtEpochSecond); }
+
 	public String issue(long accountId, String role) {
-		long exp = expiresAtEpochSecond(clock.instant().getEpochSecond());
-		String payload = b64(accountId + "|" + role + "|" + exp);
+		return issueAccess(accountId, role);
+	}
+
+	public String issueAccess(long accountId, String role) { return issue(accountId, role, "access", accessTtlSeconds); }
+
+	public String issueRefresh(long accountId, String role) { return issue(accountId, role, "refresh", refreshTtlSeconds); }
+
+	private String issue(long accountId, String role, String kind, long ttlSeconds) {
+		long exp = clock.instant().getEpochSecond() + ttlSeconds;
+		String payload = b64(accountId + "|" + role + "|" + kind + "|" + exp);
 		return VERSION + "." + payload + "." + sign(VERSION + "." + payload);
 	}
 
 	/** Trả về danh tính + thời điểm hết hạn nếu token hợp lệ và chưa hết hạn. */
 	public Optional<Verified> verify(String token) {
+		return verifyKind(token, "access");
+	}
+
+	public Optional<Verified> verifyRefresh(String token) {
+		return verifyKind(token, "refresh");
+	}
+
+	private Optional<Verified> verifyKind(String token, String expectedKind) {
 		if (token == null || token.length() > 512) {
 			return Optional.empty();
 		}
@@ -66,15 +94,15 @@ public final class TokenCodec {
 		try {
 			String payload = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
 			String[] f = payload.split("\\|", -1);
-			if (f.length != 3) {
+			if (f.length != 4 || !expectedKind.equals(f[2])) {
 				return Optional.empty();
 			}
 			long id = Long.parseLong(f[0]);
-			long exp = Long.parseLong(f[2]);
+			long exp = Long.parseLong(f[3]);
 			if (id <= 0 || exp <= clock.instant().getEpochSecond()) {
 				return Optional.empty();
 			}
-			return Optional.of(new Verified(id, f[1], exp));
+			return Optional.of(new Verified(id, f[1], exp, expectedKind));
 		}
 		catch (IllegalArgumentException ex) {
 			return Optional.empty();
@@ -96,6 +124,6 @@ public final class TokenCodec {
 		return Base64.getUrlEncoder().withoutPadding().encodeToString(s.getBytes(StandardCharsets.UTF_8));
 	}
 
-	public record Verified(long accountId, String role, long expiresAtEpochSecond) {
+	public record Verified(long accountId, String role, long expiresAtEpochSecond, String kind) {
 	}
 }

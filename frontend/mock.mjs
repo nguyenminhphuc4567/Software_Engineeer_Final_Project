@@ -9,7 +9,7 @@ const mem = {}; const buys = {}; let nid = 100
 const ymd = (d) => d.toISOString().slice(0, 10)
 const add = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return ymd(d) }
 const send = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }); res.end(body === undefined ? '' : JSON.stringify(body)) }
-const dto = (u) => { const { password, ...r } = u; return r }
+const dto = (u) => { const { password: _password, ...r } = u; return r }
 const view = (m) => { if (!m) return null; const t = ymd(new Date()); const st = m.end < t ? 'EXPIRED' : 'ACTIVE'
   return { id: m.id, planId: m.planId, planName: m.planName, status: st, startDate: m.start, endDate: m.end, totalSessions: m.total, remainingSessions: m.rem, daysRemaining: Math.max(0, (new Date(m.end) - new Date(t)) / 864e5), bookable: st === 'ACTIVE' && m.rem > 0, reason: st === 'EXPIRED' ? 'Gói đã hết hạn' : null } }
 http.createServer(async (req, res) => {

@@ -14,7 +14,8 @@ function NavigateBar() {
 
   const role = user?.role || 'MEMBER' // role lấy từ phiên đã xác thực với server
   const [pendingCount, setPendingCount] = useState(0)
-  const profileName = role === 'PT' ? (user?.fullName || user?.email || 'Huấn luyện viên') : CURRENT_MEMBER.name
+  const profileName =
+    role === 'PT' ? user?.fullName || user?.email || 'Huấn luyện viên' : CURRENT_MEMBER.name
   const fallbackAvatar = role === 'PT' ? user?.avatar || undefined : undefined
 
   useEffect(() => {
@@ -23,17 +24,29 @@ function NavigateBar() {
       return undefined
     }
     let active = true
-    api.ptBookings()
-      .then((rows) => { if (active) setPendingCount((rows || []).filter((booking) => booking.status === 'PENDING').length) })
-      .catch(() => { if (active) setPendingCount(0) })
-    return () => { active = false }
+    api
+      .ptBookings()
+      .then((rows) => {
+        if (active)
+          setPendingCount((rows || []).filter((booking) => booking.status === 'PENDING').length)
+      })
+      .catch(() => {
+        if (active) setPendingCount(0)
+      })
+    return () => {
+      active = false
+    }
   }, [role, user?.id])
 
   const links =
     role === 'PT'
       ? [
           { to: '/pt/dashboard', label: 'Tổng quan', icon: 'home' },
-          { to: '/pt/bookings', label: `Yêu cầu booking${pendingCount ? ` (${pendingCount})` : ''}`, icon: 'calendar' },
+          {
+            to: '/pt/bookings',
+            label: `Yêu cầu booking${pendingCount ? ` (${pendingCount})` : ''}`,
+            icon: 'calendar',
+          },
           { to: '/pt/schedule', label: 'Lịch làm việc', icon: 'clock' },
           { to: '/pt/feedback', label: 'Phản ánh dịch vụ', icon: 'message' },
         ]

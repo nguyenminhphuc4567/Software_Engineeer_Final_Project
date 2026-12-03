@@ -41,7 +41,7 @@ export default function TrainingPackList() {
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             Gói Huấn Luyện Chuyên Biệt (Training Packs)
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+          <p className="text-sm sm:text-sm text-slate-400 mt-1">
             Chương trình tập luyện 1-1 chuyên sâu theo mục tiêu thể lực riêng biệt
           </p>
         </div>
@@ -51,23 +51,30 @@ export default function TrainingPackList() {
             <div
               key={pack.id}
               className={`bg-slate-900 border rounded-2xl p-6 flex flex-col justify-between shadow-xl ${
-                pack.featured ? 'border-emerald-500/80 ring-1 ring-emerald-500/30' : 'border-slate-800'
+                pack.featured
+                  ? 'border-emerald-500/80 ring-1 ring-emerald-500/30'
+                  : 'border-slate-800'
               }`}
             >
               <div>
                 <div className="flex justify-between items-start mb-3">
-                  <span className="text-[10px] font-mono text-emerald-400 font-semibold">{pack.id}</span>
-                  <span className="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded">
+                  <span className="text-sm font-mono text-emerald-400 font-semibold">
+                    {pack.id}
+                  </span>
+                  <span className="text-sm bg-slate-800 text-slate-300 px-2 py-0.5 rounded">
                     {pack.durationWeeks} tuần ({pack.sessions} buổi)
                   </span>
                 </div>
 
                 <h3 className="font-bold text-base text-white mb-2">{pack.title}</h3>
-                <p className="text-xs text-slate-400 mb-4 leading-relaxed">{pack.target}</p>
+                <p className="text-sm text-slate-400 mb-4 leading-relaxed">{pack.target}</p>
 
                 <div className="flex flex-wrap gap-1.5 mb-6">
                   {pack.tags.map((t) => (
-                    <span key={t} className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded">
+                    <span
+                      key={t}
+                      className="text-sm bg-slate-800 text-slate-300 px-2 py-0.5 rounded"
+                    >
                       {t}
                     </span>
                   ))}
@@ -76,11 +83,12 @@ export default function TrainingPackList() {
 
               <div className="pt-4 border-t border-slate-800">
                 <div className="text-xl font-black text-white mb-3">
-                  {pack.price.toLocaleString('vi-VN')} <span className="text-xs font-normal text-slate-400">VNĐ</span>
+                  {pack.price.toLocaleString('vi-VN')}{' '}
+                  <span className="text-sm font-normal text-slate-400">VNĐ</span>
                 </div>
                 <button
                   onClick={() => navigate('/booking')}
-                  className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md shadow-emerald-500/20 transition"
+                  className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-md shadow-emerald-500/20 transition"
                 >
                   Đăng ký tập gói này
                 </button>

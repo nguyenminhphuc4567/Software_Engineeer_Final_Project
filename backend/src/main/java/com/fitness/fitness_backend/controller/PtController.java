@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fitness.fitness_backend.dto.response.PtScheduleSlotDto;
+import com.fitness.fitness_backend.dto.response.PageResponse;
 import com.fitness.fitness_backend.security.CurrentUser;
 import com.fitness.fitness_backend.service.PtScheduleService;
 import com.fitness.fitness_backend.sqlsafe.PtSearchCriteria;
@@ -30,14 +31,15 @@ public class PtController {
 	}
 
 	@GetMapping
-	public List<PtSummary> list(@RequestParam(required = false) String keyword,
+	public PageResponse<PtSummary> list(@RequestParam(required = false) String keyword,
 			@RequestParam(required = false) String specialty,
+			@RequestParam(required = false) java.math.BigDecimal minPrice,
 			@RequestParam(required = false) java.math.BigDecimal maxPrice,
 			@RequestParam(required = false) String sort,
 			@RequestParam(defaultValue = "0") int page,
-			@RequestParam(defaultValue = "50") int size) {
+			@RequestParam(defaultValue = "20") int size) {
 		CurrentUser.requireRole("MEMBER");
-		return pts.search(new PtSearchCriteria(keyword, specialty, maxPrice, PtSort.parse(sort), false, page, size));
+		return pts.searchPage(new PtSearchCriteria(keyword, specialty, minPrice, maxPrice, PtSort.parse(sort), false, page, size));
 	}
 
 	@GetMapping("/{ptId}/schedules")

@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.Map;
 
 import com.fitness.fitness_backend.dto.request.LoginRequest;
 import com.fitness.fitness_backend.dto.request.RegisterRequest;
@@ -31,5 +32,10 @@ public class AuthController {
 	@PostMapping("/login")
 	public AuthResponse login(@RequestBody LoginRequest request) {
 		return auth.login(request);
+	}
+
+	@PostMapping("/refresh")
+	public AuthResponse refresh(@RequestBody Map<String, String> request) {
+		return auth.refresh(request == null ? null : request.get("refreshToken"));
 	}
 }

@@ -118,10 +118,26 @@ public class AuthService {
 		}
 
 		throttle.reset(key);
-		String token = tokens.issue(account.id(), account.role());
-		Instant exp = Instant.ofEpochSecond(tokens.expiresAtEpochSecond(Instant.now(clock).getEpochSecond()));
 		UserDto user = accounts.findProfile(account.id()).orElseThrow();
-		return new AuthResponse(token, exp, user);
+		return issueSession(account.id(), account.role(), user);
+	}
+
+	/** Cấp access token mới từ refresh token, đồng thời xác nhận tài khoản còn hoạt động. */
+	public AuthResponse refresh(String refreshToken) {
+		TokenCodec.Verified verified = tokens.verifyRefresh(refreshToken)
+				.orElseThrow(() -> ApiException.unauthorized("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."));
+		AccountRow account = accounts.findById(verified.accountId())
+				.filter(a -> "ACTIVE".equals(a.status()) && a.role().equals(verified.role()))
+				.orElseThrow(() -> ApiException.unauthorized("Tài khoản không còn hoạt động. Vui lòng đăng nhập lại."));
+		UserDto user = accounts.findProfile(account.id()).orElseThrow();
+		return issueSession(account.id(), account.role(), user);
+	}
+
+	private AuthResponse issueSession(long accountId, String role, UserDto user) {
+		long now = Instant.now(clock).getEpochSecond();
+		return new AuthResponse(tokens.issueAccess(accountId, role),
+				Instant.ofEpochSecond(tokens.accessExpiresAtEpochSecond(now)), tokens.issueRefresh(accountId, role),
+				Instant.ofEpochSecond(tokens.refreshExpiresAtEpochSecond(now)), user);
 	}
 
 	LocalDate today() {

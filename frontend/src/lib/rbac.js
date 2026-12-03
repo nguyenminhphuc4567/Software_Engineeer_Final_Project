@@ -5,14 +5,14 @@ export const PERMISSION_CATALOG = [
   { id: 'bookings', label: 'Quản lý lịch tập', detail: 'Tra cứu, xếp lịch và hủy lịch (BR-14)' },
   { id: 'reports', label: 'Báo cáo & doanh thu', detail: 'Xem thống kê tài chính và xuất dữ liệu' },
   { id: 'payroll', label: 'Chấm công & lương', detail: 'Tính lương và duyệt chi lương' },
-];
+]
 
 export function hasPermission(currentUser, requiredPermission) {
-  if (!currentUser) return false;
-  if (currentUser.role === 'ADMIN') return true;
-  if (currentUser.status === 'LOCKED') return false;
+  if (!currentUser) return false
+  if (currentUser.role === 'ADMIN') return true
+  if (currentUser.status === 'LOCKED') return false
   if (Array.isArray(currentUser.permissions)) {
-    return currentUser.permissions.includes(requiredPermission);
+    return currentUser.permissions.includes(requiredPermission)
   }
-  return false;
+  return false
 }

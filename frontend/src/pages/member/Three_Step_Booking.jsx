@@ -4,6 +4,7 @@ import { useMembership } from '../../context/MembershipContext'
 import { api } from '../../services/http'
 import PtImage from '../../components/PtImage'
 import DatePickerPopup from '../../components/DatePickerPopup'
+import LoadingState from '../../components/LoadingState'
 import { toDateStr, fmtDate } from '../../utils/datetime'
 
 const EMPTY_MEMBERSHIP = { status: 'NONE', remainingSessions: 0, endDate: '', totalSessions: 0 }
@@ -13,7 +14,11 @@ const mapPt = (pt) => ({ ...pt, name: pt.fullName, experience: pt.experienceYear
 export default function ThreeStepBooking() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { membership: loadedMembership, loading: membershipLoading, refresh: refreshMembership } = useMembership()
+  const {
+    membership: loadedMembership,
+    loading: membershipLoading,
+    refresh: refreshMembership,
+  } = useMembership()
   const membership = loadedMembership || EMPTY_MEMBERSHIP
 
   const today = toDateStr(new Date())
@@ -34,15 +39,20 @@ export default function ThreeStepBooking() {
 
   useEffect(() => {
     const controller = new AbortController()
-    Promise.all([api.pts({ page: 0, size: 50 }, controller.signal), api.bookings()])
-      .then(([trainers, myBookings]) => {
-        const list = (trainers || []).map(mapPt)
+    Promise.all([api.pts({ page: 0, size: 20 }, controller.signal), api.bookings()])
+      .then(([result, myBookings]) => {
+        const trainers = Array.isArray(result) ? result : result.items || []
+        const list = trainers.map(mapPt)
         setPts(list)
         setBookings(myBookings || [])
-        if (!selectedPtId && list.length) setSelectedPtId(list[0].id)
+        if (list.length) setSelectedPtId((current) => current || list[0].id)
       })
-      .catch((e) => { if (e.name !== 'AbortError') setError(e.message) })
-      .finally(() => { if (!controller.signal.aborted) setLoadingPts(false) })
+      .catch((e) => {
+        if (e.name !== 'AbortError') setError(e.message)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingPts(false)
+      })
     return () => controller.abort()
   }, [])
 
@@ -50,10 +60,18 @@ export default function ThreeStepBooking() {
     if (!selectedPtId) return undefined
     const controller = new AbortController()
     setLoadingSlots(true)
-    api.ptSchedules(selectedPtId, selectedDate, selectedDate, controller.signal)
-      .then((rows) => { setScheduleRows(rows || []); setSelectedIds(new Set()) })
-      .catch((e) => { if (e.name !== 'AbortError') setError(e.message) })
-      .finally(() => { if (!controller.signal.aborted) setLoadingSlots(false) })
+    api
+      .ptSchedules(selectedPtId, selectedDate, selectedDate, controller.signal)
+      .then((rows) => {
+        setScheduleRows(rows || [])
+        setSelectedIds(new Set())
+      })
+      .catch((e) => {
+        if (e.name !== 'AbortError') setError(e.message)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingSlots(false)
+      })
     return () => controller.abort()
   }, [selectedPtId, selectedDate])
 
@@ -62,20 +80,32 @@ export default function ThreeStepBooking() {
   // BR-12 và UC-12 AF-3: gói phải còn hiệu lực và còn lượt
   const canBook = membership.bookable === true
 
-  const slots = useMemo(() => scheduleRows
-    // Ẩn hẳn khung giờ vắt qua nửa đêm (end <= start, ví dụ 23:30 - 00:00): hệ thống đặt lịch
-    // chưa hỗ trợ đúng trường hợp này, nên không cho hiển thị để tránh đặt lỗi.
-    .filter((slot) => slot.end > slot.start)
-    .map((slot) => ({
-      ...slot,
-      time: slot.start,
-      status: bookings.some((booking) => ['PENDING', 'CONFIRMED'].includes(booking.status)
-        && booking.date === slot.date && booking.start === slot.start) ? 'MY_BOOKING' : slot.status,
-    })), [scheduleRows, bookings])
+  const slots = useMemo(
+    () =>
+      scheduleRows
+        // Ẩn hẳn khung giờ vắt qua nửa đêm (end <= start, ví dụ 23:30 - 00:00): hệ thống đặt lịch
+        // chưa hỗ trợ đúng trường hợp này, nên không cho hiển thị để tránh đặt lỗi.
+        .filter((slot) => slot.end > slot.start)
+        .map((slot) => ({
+          ...slot,
+          time: slot.start,
+          status: bookings.some(
+            (booking) =>
+              ['PENDING', 'CONFIRMED'].includes(booking.status) &&
+              booking.date === slot.date &&
+              booking.start === slot.start,
+          )
+            ? 'MY_BOOKING'
+            : slot.status,
+        })),
+    [scheduleRows, bookings],
+  )
   // Chỉ giữ các khung còn AVAILABLE tại thời điểm render (một khung có thể vừa bị người khác đặt).
   const selectedSlots = useMemo(
-    () => slots.filter((slot) => selectedIds.has(slot.id) && slot.status === 'AVAILABLE')
-      .sort((a, b) => a.time.localeCompare(b.time)),
+    () =>
+      slots
+        .filter((slot) => selectedIds.has(slot.id) && slot.status === 'AVAILABLE')
+        .sort((a, b) => a.time.localeCompare(b.time)),
     [slots, selectedIds],
   )
   const totalSelected = selectedSlots.length
@@ -85,10 +115,26 @@ export default function ThreeStepBooking() {
   const afternoon = slots.filter((slot) => Number(slot.time.split(':')[0]) >= 12)
 
   if (membershipLoading || loadingPts) {
-    return <div className="page-container pt-page pt-booking-flow"><div className="page-header"><h2>Đặt lịch Huấn luyện viên (PT Booking)</h2></div><p>Đang tải dữ liệu đặt lịch…</p></div>
+    return (
+      <div className="page-container pt-page pt-booking-flow">
+        <div className="page-header">
+          <h2>Đặt lịch Huấn luyện viên (PT Booking)</h2>
+        </div>
+        <LoadingState>Đang tải dữ liệu đặt lịch…</LoadingState>
+      </div>
+    )
   }
   if (!currentPt) {
-    return <div className="page-container pt-page pt-booking-flow"><div className="page-header"><h2>Đặt lịch Huấn luyện viên (PT Booking)</h2></div><div role="alert" className="fb-alert fb-alert--error">{error || 'Hiện chưa có huấn luyện viên khả dụng.'}</div></div>
+    return (
+      <div className="page-container pt-page pt-booking-flow">
+        <div className="page-header">
+          <h2>Đặt lịch Huấn luyện viên (PT Booking)</h2>
+        </div>
+        <div role="alert" className="fb-alert fb-alert--error">
+          {error || 'Hiện chưa có huấn luyện viên khả dụng.'}
+        </div>
+      </div>
+    )
   }
 
   if (!canBook) {
@@ -100,7 +146,9 @@ export default function ThreeStepBooking() {
         <div className="p-5 rounded-2xl bg-amber-950/60 border border-amber-800/70 text-amber-200 text-sm">
           ⚠️ Gói tập của bạn đã hết hạn hoặc hết lượt PT nên chưa thể đặt lịch.
           <div className="mt-4">
-            <Link to="/plans" className="btn-primary no-underline">Mua / gia hạn gói tập →</Link>
+            <Link to="/plans" className="btn-primary no-underline">
+              Mua / gia hạn gói tập →
+            </Link>
           </div>
         </div>
       </div>
@@ -118,7 +166,9 @@ export default function ThreeStepBooking() {
       return
     }
     if (totalSelected === 0) {
-      setError('Khung giờ đã chọn không còn khả dụng. Hãy quay lại và chọn ít nhất một khung giờ đang trống.')
+      setError(
+        'Khung giờ đã chọn không còn khả dụng. Hãy quay lại và chọn ít nhất một khung giờ đang trống.',
+      )
       setStep(2)
       return
     }
@@ -138,14 +188,23 @@ export default function ThreeStepBooking() {
       setSuccess(bookings)
       await Promise.all([
         refreshMembership().catch(() => {}),
-        api.bookings().then((rows) => setBookings(rows || [])).catch(() => {}),
+        api
+          .bookings()
+          .then((rows) => setBookings(rows || []))
+          .catch(() => {}),
       ])
     } catch (e) {
       setError(e.status ? `Backend từ chối đặt lịch (HTTP ${e.status}): ${e.message}` : e.message)
       setSelectedIds(new Set())
       setStep(2)
-      api.ptSchedules(selectedPtId, selectedDate, selectedDate).then((rows) => setScheduleRows(rows || [])).catch(() => {})
-      api.bookings().then((rows) => setBookings(rows || [])).catch(() => {})
+      api
+        .ptSchedules(selectedPtId, selectedDate, selectedDate)
+        .then((rows) => setScheduleRows(rows || []))
+        .catch(() => {})
+      api
+        .bookings()
+        .then((rows) => setBookings(rows || []))
+        .catch(() => {})
     } finally {
       setSubmitting(false)
     }
@@ -184,12 +243,16 @@ export default function ThreeStepBooking() {
     if (s.status === 'MY_BOOKING')
       return (
         <button key={s.id} type="button" className="slot-btn slot-my-booking" disabled>
-          {s.time} - {s.end}<br /><small>(Bạn đã đặt)</small>
+          {s.time} - {s.end}
+          <br />
+          <small>(Bạn đã đặt)</small>
         </button>
       )
     return (
       <button key={s.id} type="button" className="slot-btn slot-busy" disabled>
-          {s.time} - {s.end}<br /><small>{s.status === 'PAST' ? '(Đã qua)' : '(Bận)'}</small>
+        {s.time} - {s.end}
+        <br />
+        <small>{s.status === 'PAST' ? '(Đã qua)' : '(Bận)'}</small>
       </button>
     )
   }
@@ -218,7 +281,7 @@ export default function ThreeStepBooking() {
       </div>
 
       {error && (
-        <div className="mb-4 p-3 rounded-xl bg-rose-950/80 border border-rose-800/80 text-rose-300 text-xs font-medium">
+        <div className="mb-4 p-3 rounded-xl bg-rose-950/80 border border-rose-800/80 text-rose-300 text-sm font-medium">
           ⚠️ {error}
         </div>
       )}
@@ -241,10 +304,14 @@ export default function ThreeStepBooking() {
                     : 'border-slate-800 bg-slate-900 hover:border-slate-700'
                 }`}
               >
-                <PtImage src={pt.avatar} alt={pt.name} className="w-14 h-14 rounded-xl object-cover" />
+                <PtImage
+                  src={pt.avatar}
+                  alt={pt.name}
+                  className="w-14 h-14 rounded-xl object-cover"
+                />
                 <div className="flex-1">
                   <h4 className="font-bold text-white">{pt.name}</h4>
-                  <div className="text-xs text-slate-400">
+                  <div className="text-sm text-slate-400">
                     {pt.specialties.join(', ')} | Kinh nghiệm: {pt.experience} năm
                   </div>
                 </div>
@@ -253,7 +320,9 @@ export default function ThreeStepBooking() {
             ))}
           </div>
           <div className="mt-6 text-right">
-            <button className="btn-primary" onClick={() => setStep(2)}>Tiếp tục: Chọn lịch tập →</button>
+            <button className="btn-primary" onClick={() => setStep(2)}>
+              Tiếp tục: Chọn lịch tập →
+            </button>
           </div>
         </div>
       )}
@@ -265,7 +334,7 @@ export default function ThreeStepBooking() {
             <PtImage src={currentPt.avatar} alt="" className="h-12 w-12 rounded-xl object-cover" />
             <div>
               <h3 className="text-base font-bold text-white">Bước 2: Chọn ngày và khung giờ</h3>
-              <p className="text-xs text-slate-400">Huấn luyện viên {currentPt.name}</p>
+              <p className="text-sm text-slate-400">Huấn luyện viên {currentPt.name}</p>
             </div>
           </div>
 
@@ -282,31 +351,53 @@ export default function ThreeStepBooking() {
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <div className="slot-legend" style={{ marginBottom: 0 }}>
-              <div className="legend-item"><div className="legend-color" style={{ background: 'var(--brand-500)' }}></div><span>Còn trống</span></div>
-              <div className="legend-item"><div className="legend-color" style={{ background: '#eab308' }}></div><span>Lịch của bạn</span></div>
-              <div className="legend-item"><div className="legend-color" style={{ background: '#ef4444' }}></div><span>Bận / đã qua</span></div>
+              <div className="legend-item">
+                <div className="legend-color" style={{ background: 'var(--brand-500)' }}></div>
+                <span>Còn trống</span>
+              </div>
+              <div className="legend-item">
+                <div className="legend-color" style={{ background: '#eab308' }}></div>
+                <span>Lịch của bạn</span>
+              </div>
+              <div className="legend-item">
+                <div className="legend-color" style={{ background: '#ef4444' }}></div>
+                <span>Bận / đã qua</span>
+              </div>
             </div>
-            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${hasAvailable ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}>
+            <span
+              className={`rounded-full px-3 py-1 text-sm font-semibold ${hasAvailable ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}
+            >
               {hasAvailable ? `Còn ${availableCount} khung giờ trống` : 'Hết khung giờ trống'}
             </span>
           </div>
 
-          {loadingSlots && <p className="text-xs text-slate-400">Đang tải khung giờ…</p>}
-          <p className="mt-4 text-xs font-bold tracking-wider text-slate-500">BUỔI SÁNG</p>
-          <div className="slots-grid" style={{ marginTop: 8, marginBottom: 12 }}>{morning.map(renderSlot)}</div>
-          <p className="text-xs font-bold tracking-wider text-slate-500">BUỔI CHIỀU</p>
-          <div className="slots-grid" style={{ marginTop: 8, marginBottom: 12 }}>{afternoon.map(renderSlot)}</div>
+          {loadingSlots && (
+            <LoadingState className="text-slate-400">Đang tải khung giờ…</LoadingState>
+          )}
+          <p className="mt-4 text-sm font-bold tracking-wider text-slate-500">BUỔI SÁNG</p>
+          <div className="slots-grid" style={{ marginTop: 8, marginBottom: 12 }}>
+            {morning.map(renderSlot)}
+          </div>
+          <p className="text-sm font-bold tracking-wider text-slate-500">BUỔI CHIỀU</p>
+          <div className="slots-grid" style={{ marginTop: 8, marginBottom: 12 }}>
+            {afternoon.map(renderSlot)}
+          </div>
 
           {!hasAvailable && (
-            <p className="text-xs text-amber-300 mb-4">Ngày này HLV không còn khung giờ trống, hãy chọn ngày khác.</p>
+            <p className="text-sm text-amber-300 mb-4">
+              Ngày này HLV không còn khung giờ trống, hãy chọn ngày khác.
+            </p>
           )}
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-5">
-            <button className="btn-secondary" onClick={() => setStep(1)}>← Quay lại chọn PT</button>
+            <button className="btn-secondary" onClick={() => setStep(1)}>
+              ← Quay lại chọn PT
+            </button>
             <div className="flex items-center gap-4">
               {totalSelected > 0 && (
-                <span className="text-xs text-slate-300">
-                  Đã chọn <strong className="text-emerald-400">{totalSelected} khung giờ</strong>, {fmtDate(selectedDate)}
+                <span className="text-sm text-slate-300">
+                  Đã chọn <strong className="text-emerald-400">{totalSelected} khung giờ</strong>,{' '}
+                  {fmtDate(selectedDate)}
                 </span>
               )}
               <button
@@ -327,7 +418,9 @@ export default function ThreeStepBooking() {
       {/* BƯỚC 3 */}
       {step === 3 && (
         <div>
-          <h3 className="text-base font-bold text-white mb-3">Bước 3: Xác nhận thông tin đặt lịch</h3>
+          <h3 className="text-base font-bold text-white mb-3">
+            Bước 3: Xác nhận thông tin đặt lịch
+          </h3>
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 text-sm">
             <div className="flex justify-between py-3 border-b border-slate-800">
               <span className="text-slate-400">Huấn luyện viên</span>
@@ -342,7 +435,9 @@ export default function ThreeStepBooking() {
               <ul className="mt-2 space-y-1">
                 {selectedSlots.map((slot) => (
                   <li key={slot.id} className="flex justify-between text-white">
-                    <span>{slot.time} - {slot.end}</span>
+                    <span>
+                      {slot.time} - {slot.end}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -364,7 +459,7 @@ export default function ThreeStepBooking() {
               />
             </div>
 
-            <label className="flex gap-2 text-xs text-slate-300 cursor-pointer bg-slate-950 p-3 rounded-xl border border-slate-800">
+            <label className="flex gap-2 text-sm text-slate-300 cursor-pointer bg-slate-950 p-3 rounded-xl border border-slate-800">
               <input
                 type="checkbox"
                 style={{ width: 'auto' }}
@@ -372,15 +467,22 @@ export default function ThreeStepBooking() {
                 onChange={(e) => setPolicyAgreed(e.target.checked)}
               />
               <span>
-                Tôi đồng ý với chính sách hủy lịch: <strong>hủy trước giờ tập từ 2 tiếng được hoàn lượt</strong>; hủy sát giờ
-                (dưới 2 tiếng) vẫn hủy được nhưng <strong>không hoàn lượt</strong>.
+                Tôi đồng ý với chính sách hủy lịch:{' '}
+                <strong>hủy trước giờ tập từ 2 tiếng được hoàn lượt</strong>; hủy sát giờ (dưới 2
+                tiếng) vẫn hủy được nhưng <strong>không hoàn lượt</strong>.
               </span>
             </label>
           </div>
 
           <div className="flex justify-between mt-6">
-            <button className="btn-secondary" onClick={() => setStep(2)}>← Đổi giờ tập</button>
-            <button className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed" onClick={handleConfirm} disabled={submitting}>
+            <button className="btn-secondary" onClick={() => setStep(2)}>
+              ← Đổi giờ tập
+            </button>
+            <button
+              className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed"
+              onClick={handleConfirm}
+              disabled={submitting}
+            >
               {submitting ? 'Đang gửi booking lên máy chủ…' : 'Xác nhận đặt lịch'}
             </button>
           </div>
@@ -392,9 +494,14 @@ export default function ThreeStepBooking() {
         <div className="modal-overlay">
           <div className="modal-content text-center">
             <div className="text-5xl text-emerald-400">✓</div>
-            <h3>{success.length > 1 ? `Đặt ${success.length} lịch thành công!` : 'Đặt lịch thành công!'}</h3>
+            <h3>
+              {success.length > 1
+                ? `Đặt ${success.length} lịch thành công!`
+                : 'Đặt lịch thành công!'}
+            </h3>
             <p>
-              Buổi tập với HLV <strong className="text-white">{success[0].ptName}</strong>, {fmtDate(success[0].date)}:
+              Buổi tập với HLV <strong className="text-white">{success[0].ptName}</strong>,{' '}
+              {fmtDate(success[0].date)}:
             </p>
             <ul className="text-left mx-auto mt-2 mb-2" style={{ maxWidth: 320 }}>
               {success.map((booking) => (

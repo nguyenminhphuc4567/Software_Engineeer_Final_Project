@@ -7,5 +7,15 @@ export default function PtImage({ src, alt = '', className = '', ...props }) {
   useEffect(() => setFailed(false), [src])
 
   if (!src || failed) return <DefaultAvatar className={className} />
-  return <img src={src} alt={alt} className={className} onError={() => setFailed(true)} {...props} />
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={className}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+      {...props}
+    />
+  )
 }

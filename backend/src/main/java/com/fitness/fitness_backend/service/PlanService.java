@@ -7,6 +7,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 
 import com.fitness.fitness_backend.dto.response.PlanDto;
+import com.fitness.fitness_backend.dto.response.PageResponse;
 import com.fitness.fitness_backend.exception.ApiException;
 import com.fitness.fitness_backend.repository.jdbc.PlanJdbcRepository;
 import com.fitness.fitness_backend.validation.Validators;
@@ -29,6 +30,11 @@ public class PlanService {
 	}
 
 	public List<PlanDto> list(Integer durationDays, BigDecimal minPrice, BigDecimal maxPrice, String sort) {
+		return listPage(durationDays, minPrice, maxPrice, sort, 0, 20).items();
+	}
+
+	public PageResponse<PlanDto> listPage(Integer durationDays, BigDecimal minPrice, BigDecimal maxPrice,
+			String sort, int page, int size) {
 		Validators.Errors errors = new Validators.Errors();
 		if (durationDays != null && (durationDays < 1 || durationDays > 3650)) {
 			errors.add("durationDays", "Thời hạn lọc phải từ 1 đến 3650 ngày.");
@@ -42,6 +48,8 @@ public class PlanService {
 		if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
 			errors.add("minPrice", "Giá tối thiểu không được lớn hơn giá tối đa.");
 		}
+		if (page < 0) errors.add("page", "Trang phải lớn hơn hoặc bằng 0.");
+		if (size < 1 || size > 20) errors.add("size", "Kích thước trang phải từ 1 đến 20.");
 		String orderBy = "id ASC";
 		if (sort != null && !sort.isBlank()) {
 			orderBy = SORTS.get(sort);
@@ -53,7 +61,7 @@ public class PlanService {
 		if (!errors.isEmpty()) {
 			throw ApiException.badRequest("Bộ lọc gói tập không hợp lệ.", errors.asMap());
 		}
-		return plans.findActive(durationDays, minPrice, maxPrice, orderBy);
+		return plans.findActivePage(durationDays, minPrice, maxPrice, orderBy, page, size);
 	}
 
 	public PlanDto get(long id) {

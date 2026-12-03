@@ -53,7 +53,10 @@ export default function DatePickerPopup({ value, min, onChange, label = 'Chọn 
   const first = new Date(view.y, view.m, 1).getDay()
   const offset = (first + 6) % 7 // tuần bắt đầu từ Thứ hai
   const daysInMonth = new Date(view.y, view.m + 1, 0).getDate()
-  const cells = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
+  const cells = [
+    ...Array(offset).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ]
 
   const minParts = parse(minStr)
   const canGoPrev = view.y > minParts.y || (view.y === minParts.y && view.m > minParts.m)
@@ -72,21 +75,28 @@ export default function DatePickerPopup({ value, min, onChange, label = 'Chọn 
 
   return (
     <div className="relative inline-block w-full max-w-xs" ref={rootRef}>
-      <span className="mb-1.5 block text-xs font-semibold text-slate-300">{label}</span>
+      <span className="mb-1.5 block text-sm font-semibold text-slate-300">{label}</span>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="dialog"
         aria-expanded={open}
         className={`flex w-full items-center justify-between gap-3 rounded-xl border bg-slate-950 px-4 py-2.5 text-left text-sm text-white transition ${
-          open ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-slate-700 hover:border-slate-500'
+          open
+            ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+            : 'border-slate-700 hover:border-slate-500'
         }`}
       >
         <span className="flex items-center gap-2.5">
           <span aria-hidden="true">📅</span>
           <span className="font-semibold">{pretty(value)}</span>
         </span>
-        <span aria-hidden="true" className={`text-xs text-slate-400 transition ${open ? 'rotate-180' : ''}`}>▾</span>
+        <span
+          aria-hidden="true"
+          className={`text-sm text-slate-400 transition ${open ? 'rotate-180' : ''}`}
+        >
+          ▾
+        </span>
       </button>
 
       {open && (
@@ -105,7 +115,9 @@ export default function DatePickerPopup({ value, min, onChange, label = 'Chọn 
             >
               ‹
             </button>
-            <strong className="text-sm text-white">Tháng {view.m + 1}, {view.y}</strong>
+            <strong className="text-sm text-white">
+              Tháng {view.m + 1}, {view.y}
+            </strong>
             <button
               type="button"
               onClick={() => move(1)}
@@ -118,7 +130,9 @@ export default function DatePickerPopup({ value, min, onChange, label = 'Chọn 
 
           <div className="grid grid-cols-7 gap-1 text-center">
             {WEEKDAYS.map((w) => (
-              <span key={w} className="py-1 text-[11px] font-semibold text-slate-500">{w}</span>
+              <span key={w} className="py-1 text-sm font-semibold text-slate-500">
+                {w}
+              </span>
             ))}
             {cells.map((day, i) => {
               if (day === null) return <span key={`e${i}`} />
@@ -156,11 +170,15 @@ export default function DatePickerPopup({ value, min, onChange, label = 'Chọn 
                 setOpen(false)
               }}
               disabled={today < minStr}
-              className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 disabled:opacity-40"
+              className="text-sm font-semibold text-emerald-400 hover:text-emerald-300 disabled:opacity-40"
             >
               Hôm nay
             </button>
-            <button type="button" onClick={() => setOpen(false)} className="text-xs font-semibold text-slate-400 hover:text-white">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="text-sm font-semibold text-slate-400 hover:text-white"
+            >
               Đóng
             </button>
           </div>

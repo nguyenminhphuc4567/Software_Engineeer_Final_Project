@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../../services/http'
 
 const PERMISSIONS = [
@@ -46,11 +46,13 @@ const emptyPlan = {
   isActive: true,
 }
 
-const panel = 'rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl shadow-black/20 backdrop-blur-sm'
+const panel =
+  'rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl shadow-black/20 backdrop-blur-sm'
 const button = 'rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[0.98]'
 const primary = `${button} bg-emerald-500 text-slate-950 font-bold hover:bg-emerald-400 shadow-lg shadow-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50`
 const secondary = `${button} border border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700 hover:text-white`
-const input = 'w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500'
+const input =
+  'w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500'
 
 const money = (value) =>
   new Intl.NumberFormat('vi-VN', {
@@ -77,7 +79,9 @@ function Metric({ label, value, hint, tone = 'emerald' }) {
     <article className={panel}>
       <p className="text-sm font-medium text-slate-400">{label}</p>
       <strong className="mt-2 block text-3xl font-black tracking-tight text-white">{value}</strong>
-      <span className={`mt-3 inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tones[tone] || tones.emerald}`}>
+      <span
+        className={`mt-3 inline-flex rounded-full border px-2.5 py-0.5 text-sm font-semibold ${tones[tone] || tones.emerald}`}
+      >
         ● {hint}
       </span>
     </article>
@@ -96,7 +100,6 @@ export default function AdminDashboard() {
   const [payrollRecords, setPayrollRecords] = useState([])
   const [staffAccounts, setStaffAccounts] = useState([])
   const [plans, setPlans] = useState([])
-  const [loading, setLoading] = useState(true)
 
   // Forms and Modals
   const [accountForm, setAccountForm] = useState(emptyAccount)
@@ -109,66 +112,60 @@ export default function AdminDashboard() {
   const [payrollDraft, setPayrollDraft] = useState({})
   const [notice, setNotice] = useState('')
 
-  const notify = (message) => {
+  const notify = useCallback((message) => {
     setNotice(message)
-    window.setTimeout(() => setNotice(''), 2800)
-  }
+    window.setTimeout(() => setNotice(''), 3000)
+  }, [])
 
   // Nạp dữ liệu thật từ Backend API
-  const loadAllData = async (targetMonth = month) => {
-    setLoading(true)
-    try {
-      const [empRes, staffRes, payRes, planRes] = await Promise.allSettled([
-        api.adminEmployees(),
-        api.adminStaff(),
-        api.adminPayroll(targetMonth),
-        api.adminPlans(),
-      ])
+  const loadAllData = useCallback(
+    async (targetMonth = month) => {
+      try {
+        const [empRes, staffRes, payRes, planRes] = await Promise.allSettled([
+          api.adminEmployees(),
+          api.adminStaff(),
+          api.adminPayroll(targetMonth),
+          api.adminPlans(),
+        ])
 
-      if (empRes.status === 'fulfilled' && Array.isArray(empRes.value)) {
-        setEmployees(empRes.value)
+        if (empRes.status === 'fulfilled' && Array.isArray(empRes.value)) {
+          setEmployees(empRes.value)
+        }
+        if (staffRes.status === 'fulfilled' && Array.isArray(staffRes.value)) {
+          setStaffAccounts(
+            staffRes.value.map((s) => ({
+              id: s.id,
+              name: s.fullName,
+              email: s.email,
+              phone: s.phone || '',
+              title: s.title || 'Nhân viên vận hành',
+              status: s.status,
+              permissions: s.permissions || [],
+              joinedDate: s.joinedDate,
+            })),
+          )
+        }
+        if (payRes.status === 'fulfilled' && Array.isArray(payRes.value)) {
+          setPayrollRecords(payRes.value)
+        }
+        if (planRes.status === 'fulfilled' && Array.isArray(planRes.value)) {
+          setPlans(planRes.value)
+        }
+      } catch (err) {
+        console.error('Lỗi nạp dữ liệu Admin:', err)
+        notify('Không thể đồng bộ toàn bộ dữ liệu từ máy chủ.')
       }
-      if (staffRes.status === 'fulfilled' && Array.isArray(staffRes.value)) {
-        setStaffAccounts(
-          staffRes.value.map((s) => ({
-            id: s.id,
-            name: s.fullName,
-            email: s.email,
-            phone: s.phone || '',
-            title: s.title || 'Nhân viên vận hành',
-            status: s.status,
-            permissions: s.permissions || [],
-            joinedDate: s.joinedDate,
-          })),
-        )
-      }
-      if (payRes.status === 'fulfilled' && Array.isArray(payRes.value)) {
-        setPayrollRecords(payRes.value)
-      }
-      if (planRes.status === 'fulfilled' && Array.isArray(planRes.value)) {
-        setPlans(planRes.value)
-      }
-    } catch (err) {
-      console.error('Lỗi nạp dữ liệu Admin:', err)
-      notify('Không thể đồng bộ toàn bộ dữ liệu từ máy chủ.')
-    } finally {
-      setLoading(false)
-    }
-  }
+    },
+    [month, notify],
+  )
 
   useEffect(() => {
     loadAllData(month)
-  }, [])
+  }, [loadAllData, month])
 
   const handleMonthChange = async (newMonth) => {
     setMonth(newMonth)
     setPayrollDraft({})
-    try {
-      const recs = await api.adminPayroll(newMonth)
-      if (Array.isArray(recs)) setPayrollRecords(recs)
-    } catch (e) {
-      console.error(e)
-    }
   }
 
   const staffCount = (employees || []).filter((x) => x.employeeType === 'STAFF').length
@@ -198,7 +195,8 @@ export default function AdminDashboard() {
     () =>
       (employees || []).map((employee) => {
         const accountId = employee.accountId || Number(String(employee.id).replace(/\D/g, ''))
-        const record = (payrollRecords || []).find((p) => Number(p.accountId) === Number(accountId)) || {}
+        const record =
+          (payrollRecords || []).find((p) => Number(p.accountId) === Number(accountId)) || {}
         const isTrainer = employee.employeeType === 'PT'
         const hoursWorked = record.hoursWorked != null ? Number(record.hoursWorked) : 0
         const showsTaught = record.showsTaught != null ? Number(record.showsTaught) : 0
@@ -242,7 +240,7 @@ export default function AdminDashboard() {
           email: employeeForm.email,
           phone: employeeForm.phone,
           employeeType: employeeForm.employeeType,
-          employmentType: isPT ? 'TRAINER' : (employeeForm.employmentType || 'FULL_TIME'),
+          employmentType: isPT ? 'TRAINER' : employeeForm.employmentType || 'FULL_TIME',
           position: employeeForm.position || (isPT ? 'Personal Trainer' : 'Nhân viên vận hành'),
           baseSalary: Number(employeeForm.baseSalary) || 0,
           hourlyRate: Number(employeeForm.hourlyRate) || 0,
@@ -274,9 +272,13 @@ export default function AdminDashboard() {
           showRate: Number(employeeForm.showRate) || 180000,
         }
         await api.createAdminPt(ptPayload)
-        notify(`Đã tạo thành công tài khoản HLV ${employeeForm.name}! HLV có thể đăng nhập ngay với email và mật khẩu vừa tạo.`)
+        notify(
+          `Đã tạo thành công tài khoản HLV ${employeeForm.name}! HLV có thể đăng nhập ngay với email và mật khẩu vừa tạo.`,
+        )
       } else {
-        notify('Hãy tạo tài khoản Staff trong tab “Tài khoản Staff” trước. Muốn tạo PT mới, chọn tab “Tài khoản PT” hoặc nhấn “Tạo tài khoản PT”.')
+        notify(
+          'Hãy tạo tài khoản Staff trong tab “Tài khoản Staff” trước. Muốn tạo PT mới, chọn tab “Tài khoản PT” hoặc nhấn “Tạo tài khoản PT”.',
+        )
         return
       }
       setEmployeeModal(false)
@@ -311,9 +313,7 @@ export default function AdminDashboard() {
   // Xử lý Tài khoản Staff
   const openAccount = (account = null) => {
     setAccountForm(
-      account
-        ? { ...account, permissions: account.permissions || [] }
-        : { ...emptyAccount },
+      account ? { ...account, permissions: account.permissions || [] } : { ...emptyAccount },
     )
     setAccountModal(true)
   }
@@ -460,7 +460,9 @@ export default function AdminDashboard() {
         r.salary,
       ]),
     ]
-    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const csv = rows
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
+      .join('\n')
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -476,7 +478,7 @@ export default function AdminDashboard() {
       plan
         ? {
             ...plan,
-            benefits: Array.isArray(plan.benefits) ? plan.benefits.join(', ') : (plan.benefits || ''),
+            benefits: Array.isArray(plan.benefits) ? plan.benefits.join(', ') : plan.benefits || '',
           }
         : { ...emptyPlan },
     )
@@ -490,9 +492,13 @@ export default function AdminDashboard() {
       price: Number(planForm.price) || 0,
       durationDays: Number(planForm.durationDays) || 30,
       ptSessions: Number(planForm.ptSessions) || 0,
-      benefits: typeof planForm.benefits === 'string'
-        ? planForm.benefits.split(',').map((x) => x.trim()).filter(Boolean)
-        : (planForm.benefits || []),
+      benefits:
+        typeof planForm.benefits === 'string'
+          ? planForm.benefits
+              .split(',')
+              .map((x) => x.trim())
+              .filter(Boolean)
+          : planForm.benefits || [],
       terms: planForm.terms || '',
       featured: Boolean(planForm.featured),
       isActive: planForm.isActive !== false,
@@ -531,14 +537,17 @@ export default function AdminDashboard() {
       {/* Header khu vực Quản trị */}
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold tracking-[.2em] text-emerald-400">FITHUB / ADMINISTRATION</p>
+          <p className="text-sm font-bold tracking-[.2em] text-emerald-400">
+            FITHUB / ADMINISTRATION
+          </p>
           <h2 className="mt-1 text-3xl font-black tracking-tight text-white">Quản trị trung tâm</h2>
           <p className="mt-1 max-w-2xl text-sm text-slate-400">
-            Quản trị toàn diện nhân sự, tiền lương, tài khoản Staff, tài khoản PT và gói tập Membership.
+            Quản trị toàn diện nhân sự, tiền lương, tài khoản Staff, tài khoản PT và gói tập
+            Membership.
           </p>
         </div>
         <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-3 shadow-lg">
-          <p className="text-xs font-semibold text-emerald-400">Kỳ lương đang xem</p>
+          <p className="text-sm font-semibold text-emerald-400">Kỳ lương đang xem</p>
           <p className="mt-1 text-xl font-black text-white">{month}</p>
         </div>
       </section>
@@ -571,10 +580,30 @@ export default function AdminDashboard() {
       {tab === 'overview' && (
         <>
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Metric label="Tổng nhân sự" value={employees.length} hint="Toàn bộ hồ sơ nhân viên" tone="emerald" />
-            <Metric label="Nhân viên vận hành" value={staffCount} hint="Full-time & Part-time" tone="blue" />
-            <Metric label="Huấn luyện viên PT" value={trainerCount} hint="Lương cơ bản + buổi dạy" tone="emerald" />
-            <Metric label="Đang làm việc" value={activeCount} hint="Tài khoản nhân sự hoạt động" tone="amber" />
+            <Metric
+              label="Tổng nhân sự"
+              value={employees.length}
+              hint="Toàn bộ hồ sơ nhân viên"
+              tone="emerald"
+            />
+            <Metric
+              label="Nhân viên vận hành"
+              value={staffCount}
+              hint="Full-time & Part-time"
+              tone="blue"
+            />
+            <Metric
+              label="Huấn luyện viên PT"
+              value={trainerCount}
+              hint="Lương cơ bản + buổi dạy"
+              tone="emerald"
+            />
+            <Metric
+              label="Đang làm việc"
+              value={activeCount}
+              hint="Tài khoản nhân sự hoạt động"
+              tone="amber"
+            />
           </section>
 
           <section className="grid gap-5 xl:grid-cols-[1.25fr_.75fr]">
@@ -582,7 +611,9 @@ export default function AdminDashboard() {
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
                 <div>
                   <h3 className="text-lg font-bold text-white">Danh sách nhân sự gần đây</h3>
-                  <p className="mt-0.5 text-xs text-slate-400">Bao gồm nhân viên vận hành và huấn luyện viên.</p>
+                  <p className="mt-0.5 text-sm text-slate-400">
+                    Bao gồm nhân viên vận hành và huấn luyện viên.
+                  </p>
                 </div>
                 <button className={secondary} onClick={() => setTab('employees')}>
                   Xem toàn bộ →
@@ -603,13 +634,14 @@ export default function AdminDashboard() {
                       </div>
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-white">{x.name}</p>
-                        <p className="truncate text-xs text-slate-400">
-                          {x.position} · {x.employeeType === 'PT' ? 'Huấn luyện viên' : x.employmentType}
+                        <p className="truncate text-sm text-slate-400">
+                          {x.position} ·{' '}
+                          {x.employeeType === 'PT' ? 'Huấn luyện viên' : x.employmentType}
                         </p>
                       </div>
                     </div>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${
                         x.status === 'ACTIVE'
                           ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                           : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
@@ -625,14 +657,16 @@ export default function AdminDashboard() {
             <article className={panel}>
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <h3 className="text-lg font-bold text-white">Dự toán quỹ lương kỳ {month}</h3>
-                <span className="text-xs font-semibold text-emerald-400">Ước tính tự động</span>
+                <span className="text-sm font-semibold text-emerald-400">Ước tính tự động</span>
               </div>
               <div className="mt-5 space-y-3">
                 <div className="flex justify-between text-sm">
                   <span className="text-slate-400">Nhân viên tính theo giờ</span>
                   <strong className="text-slate-200">
                     {money(
-                      payrollRows.filter((x) => x.employeeType === 'STAFF').reduce((s, x) => s + x.salary, 0),
+                      payrollRows
+                        .filter((x) => x.employeeType === 'STAFF')
+                        .reduce((s, x) => s + x.salary, 0),
                     )}
                   </strong>
                 </div>
@@ -640,14 +674,18 @@ export default function AdminDashboard() {
                   <span className="text-slate-400">Huấn luyện viên PT</span>
                   <strong className="text-slate-200">
                     {money(
-                      payrollRows.filter((x) => x.employeeType === 'PT').reduce((s, x) => s + x.salary, 0),
+                      payrollRows
+                        .filter((x) => x.employeeType === 'PT')
+                        .reduce((s, x) => s + x.salary, 0),
                     )}
                   </strong>
                 </div>
                 <div className="border-t border-slate-800 pt-3">
                   <div className="flex justify-between">
                     <span className="font-bold text-white">Tổng dự toán tháng</span>
-                    <strong className="text-xl font-black text-emerald-400">{money(totalPayroll)}</strong>
+                    <strong className="text-xl font-black text-emerald-400">
+                      {money(totalPayroll)}
+                    </strong>
                   </div>
                 </div>
               </div>
@@ -665,7 +703,9 @@ export default function AdminDashboard() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 p-5">
             <div>
               <h3 className="text-xl font-bold text-white">Toàn bộ danh sách nhân viên</h3>
-              <p className="mt-1 text-sm text-slate-400">Quản lý hồ sơ, nhóm nhân sự và đơn giá lương áp dụng.</p>
+              <p className="mt-1 text-sm text-slate-400">
+                Quản lý hồ sơ, nhóm nhân sự và đơn giá lương áp dụng.
+              </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button className={secondary} onClick={() => openEmployee(null, 'STAFF')}>
@@ -683,13 +723,21 @@ export default function AdminDashboard() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <select className={input} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+            <select
+              className={input}
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+            >
               <option value="ALL">Tất cả nhóm nhân sự</option>
               <option value="FULL_TIME">Nhân viên Full-time</option>
               <option value="PART_TIME">Nhân viên Part-time</option>
               <option value="PT">Huấn luyện viên PT</option>
             </select>
-            <select className={input} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <select
+              className={input}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
               <option value="ALL">Mọi trạng thái</option>
               <option value="ACTIVE">Đang làm việc</option>
               <option value="LOCKED">Tạm khóa</option>
@@ -697,7 +745,7 @@ export default function AdminDashboard() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1050px] text-left text-sm">
-              <thead className="bg-slate-950/80 text-xs uppercase tracking-wide text-slate-400 border-b border-slate-800">
+              <thead className="bg-slate-950/80 text-sm uppercase tracking-wide text-slate-400 border-b border-slate-800">
                 <tr>
                   <th className="px-5 py-3">Nhân viên</th>
                   <th className="px-4 py-3">Nhóm / loại</th>
@@ -709,7 +757,10 @@ export default function AdminDashboard() {
               </thead>
               <tbody>
                 {filteredEmployees.map((x) => (
-                  <tr key={x.id} className="border-t border-slate-800/60 hover:bg-slate-800/30 transition">
+                  <tr
+                    key={x.id}
+                    className="border-t border-slate-800/60 hover:bg-slate-800/30 transition"
+                  >
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
                         <div
@@ -723,7 +774,7 @@ export default function AdminDashboard() {
                         </div>
                         <div>
                           <p className="font-semibold text-white">{x.name}</p>
-                          <p className="text-xs text-slate-400">{x.position}</p>
+                          <p className="text-sm text-slate-400">{x.position}</p>
                         </div>
                       </div>
                     </td>
@@ -736,23 +787,29 @@ export default function AdminDashboard() {
                             : 'Full-time'}
                       </span>
                     </td>
-                    <td className="px-4 py-4 text-xs text-slate-300">
+                    <td className="px-4 py-4 text-sm text-slate-300">
                       <p>{x.email}</p>
                       <p className="text-slate-400">{x.phone || '—'}</p>
                     </td>
                     <td className="px-4 py-4">
                       {x.employeeType === 'PT' ? (
                         <div>
-                          <p className="text-xs text-slate-400">Lương cứng: {money(x.baseSalary)}</p>
-                          <p className="text-xs font-semibold text-emerald-400">+{money(x.showRate)} / buổi</p>
+                          <p className="text-sm text-slate-400">
+                            Lương cứng: {money(x.baseSalary)}
+                          </p>
+                          <p className="text-sm font-semibold text-emerald-400">
+                            +{money(x.showRate)} / buổi
+                          </p>
                         </div>
                       ) : (
-                        <p className="text-xs font-semibold text-sky-400">{money(x.hourlyRate)} / giờ</p>
+                        <p className="text-sm font-semibold text-sky-400">
+                          {money(x.hourlyRate)} / giờ
+                        </p>
                       )}
                     </td>
                     <td className="px-4 py-4">
                       <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        className={`rounded-full px-2.5 py-1 text-sm font-semibold ${
                           x.status === 'ACTIVE'
                             ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                             : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
@@ -790,7 +847,7 @@ export default function AdminDashboard() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-xs font-semibold text-slate-300">
+              <label className="text-sm font-semibold text-slate-300">
                 Kỳ lương
                 <input
                   type="month"
@@ -806,7 +863,12 @@ export default function AdminDashboard() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Metric label="Tổng dự toán lương" value={money(totalPayroll)} hint={`Kỳ ${month}`} tone="emerald" />
+            <Metric
+              label="Tổng dự toán lương"
+              value={money(totalPayroll)}
+              hint={`Kỳ ${month}`}
+              tone="emerald"
+            />
             <Metric
               label="Nhân viên tính theo giờ"
               value={payrollRows.filter((x) => x.employeeType === 'STAFF').length}
@@ -824,13 +886,14 @@ export default function AdminDashboard() {
           <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/90 shadow-xl">
             <div className="border-b border-slate-800 p-5">
               <h4 className="font-bold text-white">Chi tiết tính lương tháng {month}</h4>
-              <p className="mt-1 text-xs text-slate-400">
-                Nhập số giờ hoặc số buổi dạy rồi nhấn Lưu công. Muốn đổi đơn giá, vào Danh sách nhân viên → Chỉnh sửa.
+              <p className="mt-1 text-sm text-slate-400">
+                Nhập số giờ hoặc số buổi dạy rồi nhấn Lưu công. Muốn đổi đơn giá, vào Danh sách nhân
+                viên → Chỉnh sửa.
               </p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1120px] text-left text-sm">
-                <thead className="bg-slate-950/80 text-xs uppercase tracking-wide text-slate-400 border-b border-slate-800">
+                <thead className="bg-slate-950/80 text-sm uppercase tracking-wide text-slate-400 border-b border-slate-800">
                   <tr>
                     <th className="px-5 py-3">Nhân viên</th>
                     <th className="px-4 py-3">Cách tính</th>
@@ -845,14 +908,17 @@ export default function AdminDashboard() {
                     const draft = getDraft(r)
                     const isPT = r.employeeType === 'PT'
                     return (
-                      <tr key={r.id} className="border-t border-slate-800/60 hover:bg-slate-800/30 transition">
+                      <tr
+                        key={r.id}
+                        className="border-t border-slate-800/60 hover:bg-slate-800/30 transition"
+                      >
                         <td className="px-5 py-4">
                           <p className="font-semibold text-white">{r.name}</p>
-                          <p className="text-xs text-slate-400">
+                          <p className="text-sm text-slate-400">
                             {r.position} · {isPT ? 'Huấn luyện viên PT' : r.employmentType}
                           </p>
                         </td>
-                        <td className="px-4 py-4 text-xs text-slate-300">
+                        <td className="px-4 py-4 text-sm text-slate-300">
                           {isPT ? 'Lương tháng + buổi dạy' : 'Số giờ × đơn giá/giờ'}
                         </td>
                         <td className="px-4 py-4">
@@ -866,10 +932,10 @@ export default function AdminDashboard() {
                                 setDraft(r.id, isPT ? 'showsTaught' : 'hoursWorked', e.target.value)
                               }
                             />
-                            <span className="text-xs text-slate-400">{isPT ? 'buổi' : 'giờ'}</span>
+                            <span className="text-sm text-slate-400">{isPT ? 'buổi' : 'giờ'}</span>
                           </div>
                         </td>
-                        <td className="px-4 py-4 text-xs text-slate-300">
+                        <td className="px-4 py-4 text-sm text-slate-300">
                           {isPT ? (
                             <>
                               <p>Cố định: {money(r.baseSalary)}</p>
@@ -883,7 +949,8 @@ export default function AdminDashboard() {
                           <strong className="text-base font-bold text-emerald-400">
                             {money(
                               isPT
-                                ? Number(r.baseSalary || 0) + Number(draft.showsTaught || 0) * Number(r.showRate || 0)
+                                ? Number(r.baseSalary || 0) +
+                                    Number(draft.showsTaught || 0) * Number(r.showRate || 0)
                                 : Number(draft.hoursWorked || 0) * Number(r.hourlyRate || 0),
                             )}
                           </strong>
@@ -919,7 +986,7 @@ export default function AdminDashboard() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="bg-slate-950/80 text-xs uppercase tracking-wide text-slate-400 border-b border-slate-800">
+              <thead className="bg-slate-950/80 text-sm uppercase tracking-wide text-slate-400 border-b border-slate-800">
                 <tr>
                   <th className="px-5 py-3">Họ tên & ID</th>
                   <th className="px-4 py-3">Email / ĐT</th>
@@ -930,21 +997,26 @@ export default function AdminDashboard() {
               </thead>
               <tbody>
                 {staffAccounts.map((x) => (
-                  <tr key={x.id} className="border-t border-slate-800/60 hover:bg-slate-800/30 transition">
+                  <tr
+                    key={x.id}
+                    className="border-t border-slate-800/60 hover:bg-slate-800/30 transition"
+                  >
                     <td className="px-5 py-4">
                       <p className="font-semibold text-white">{x.name}</p>
-                      <p className="text-xs font-mono text-slate-400">{x.id} · {x.title}</p>
+                      <p className="text-sm font-mono text-slate-400">
+                        {x.id} · {x.title}
+                      </p>
                     </td>
                     <td className="px-4 py-4">
                       <p className="text-slate-200">{x.email}</p>
-                      <p className="text-xs text-slate-400">{x.phone || '—'}</p>
+                      <p className="text-sm text-slate-400">{x.phone || '—'}</p>
                     </td>
                     <td className="px-4 py-4">
                       <div className="flex max-w-sm flex-wrap gap-1">
                         {(x.permissions || []).map((p) => (
                           <span
                             key={p}
-                            className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-400"
+                            className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-sm font-semibold text-emerald-400"
                           >
                             {PERMISSIONS.find((z) => z[0] === p)?.[1] || p}
                           </span>
@@ -953,7 +1025,7 @@ export default function AdminDashboard() {
                     </td>
                     <td className="px-4 py-4">
                       <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        className={`rounded-full px-2.5 py-1 text-sm font-semibold ${
                           x.status === 'ACTIVE'
                             ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                             : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
@@ -996,7 +1068,7 @@ export default function AdminDashboard() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="bg-slate-950/80 text-xs uppercase tracking-wide text-slate-400 border-b border-slate-800">
+              <thead className="bg-slate-950/80 text-sm uppercase tracking-wide text-slate-400 border-b border-slate-800">
                 <tr>
                   <th className="px-5 py-3">Họ tên & Chức vụ</th>
                   <th className="px-4 py-3">Email / ĐT</th>
@@ -1014,22 +1086,29 @@ export default function AdminDashboard() {
                   </tr>
                 ) : (
                   ptAccounts.map((x) => (
-                    <tr key={x.id} className="border-t border-slate-800/60 hover:bg-slate-800/30 transition">
+                    <tr
+                      key={x.id}
+                      className="border-t border-slate-800/60 hover:bg-slate-800/30 transition"
+                    >
                       <td className="px-5 py-4">
                         <p className="font-semibold text-white">{x.name}</p>
-                        <p className="text-xs font-mono text-slate-400">{x.id} · {x.position || 'Personal Trainer'}</p>
+                        <p className="text-sm font-mono text-slate-400">
+                          {x.id} · {x.position || 'Personal Trainer'}
+                        </p>
                       </td>
                       <td className="px-4 py-4">
                         <p className="text-slate-200">{x.email}</p>
-                        <p className="text-xs text-slate-400">{x.phone || '—'}</p>
+                        <p className="text-sm text-slate-400">{x.phone || '—'}</p>
                       </td>
                       <td className="px-4 py-4">
-                        <p className="text-xs text-slate-300">Lương cứng: {money(x.baseSalary)}</p>
-                        <p className="text-xs font-semibold text-emerald-400">+{money(x.showRate)} / buổi</p>
+                        <p className="text-sm text-slate-300">Lương cứng: {money(x.baseSalary)}</p>
+                        <p className="text-sm font-semibold text-emerald-400">
+                          +{money(x.showRate)} / buổi
+                        </p>
                       </td>
                       <td className="px-4 py-4">
                         <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                          className={`rounded-full px-2.5 py-1 text-sm font-semibold ${
                             x.status === 'ACTIVE'
                               ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                               : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
@@ -1074,12 +1153,15 @@ export default function AdminDashboard() {
 
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {plans.map((p) => (
-              <article className="rounded-xl border border-slate-800 bg-slate-950/60 p-5 flex flex-col justify-between" key={p.id}>
+              <article
+                className="rounded-xl border border-slate-800 bg-slate-950/60 p-5 flex flex-col justify-between"
+                key={p.id}
+              >
                 <div>
                   <div className="flex justify-between items-start gap-2">
                     <h3 className="font-bold text-white text-lg">{p.name}</h3>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${
                         p.isActive
                           ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                           : 'border border-rose-500/30 bg-rose-500/10 text-rose-400'
@@ -1089,11 +1171,11 @@ export default function AdminDashboard() {
                     </span>
                   </div>
                   <p className="mt-2 text-2xl font-black text-emerald-400">{money(p.price)}</p>
-                  <p className="text-xs text-slate-400 mt-1">
+                  <p className="text-sm text-slate-400 mt-1">
                     ⏱ {p.durationDays} ngày · 🏋️ {p.ptSessions || 0} buổi PT
                   </p>
                   {p.benefits && p.benefits.length > 0 && (
-                    <ul className="my-3 space-y-1 text-xs text-slate-300">
+                    <ul className="my-3 space-y-1 text-sm text-slate-300">
                       {(Array.isArray(p.benefits) ? p.benefits : [p.benefits]).map((b, idx) => (
                         <li key={idx} className="flex items-center gap-1.5">
                           <span className="text-emerald-400">✓</span> {b}
@@ -1101,7 +1183,7 @@ export default function AdminDashboard() {
                       ))}
                     </ul>
                   )}
-                  {p.terms && <p className="text-xs italic text-slate-500 mt-2">{p.terms}</p>}
+                  {p.terms && <p className="text-sm italic text-slate-500 mt-2">{p.terms}</p>}
                 </div>
                 <div className="flex gap-2 pt-3 border-t border-slate-800 mt-4">
                   <button className={secondary} onClick={() => openPlan(p)}>
@@ -1129,7 +1211,9 @@ export default function AdminDashboard() {
                 <h3 className="text-xl font-bold text-white">
                   {planForm.id ? 'Chỉnh sửa gói tập' : 'Thêm gói tập mới'}
                 </h3>
-                <p className="mt-1 text-sm text-slate-400">Cấu hình thời hạn, giá bán và buổi PT.</p>
+                <p className="mt-1 text-sm text-slate-400">
+                  Cấu hình thời hạn, giá bán và buổi PT.
+                </p>
               </div>
               <button
                 type="button"
@@ -1222,7 +1306,11 @@ export default function AdminDashboard() {
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
                 <h3 className="text-xl font-bold text-white">
-                  {employeeForm.id ? 'Chỉnh sửa hồ sơ nhân sự' : employeeForm.employeeType === 'PT' ? 'Tạo tài khoản Huấn luyện viên (PT)' : 'Thêm nhân viên mới'}
+                  {employeeForm.id
+                    ? 'Chỉnh sửa hồ sơ nhân sự'
+                    : employeeForm.employeeType === 'PT'
+                      ? 'Tạo tài khoản Huấn luyện viên (PT)'
+                      : 'Thêm nhân viên mới'}
                 </h3>
                 <p className="mt-1 text-sm text-slate-400">
                   Cập nhật thông tin hợp đồng và mức lương / đơn giá làm việc.
@@ -1309,55 +1397,70 @@ export default function AdminDashboard() {
             </div>
             {employeeForm.employeeType === 'PT' ? (
               <div className="mt-5 space-y-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-                <h4 className="font-bold text-emerald-400">Thông tin chuyên môn & Cơ chế lương PT</h4>
+                <h4 className="font-bold text-emerald-400">
+                  Thông tin chuyên môn & Cơ chế lương PT
+                </h4>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="text-xs font-semibold text-slate-300 sm:col-span-2">
+                  <label className="text-sm font-semibold text-slate-300 sm:col-span-2">
                     Chuyên môn / Bộ môn huấn luyện (ngăn cách bởi dấu phẩy)
                     <input
                       className={`${input} mt-1`}
                       placeholder="Gym, Tăng cơ, Giảm mỡ, Phục hồi..."
                       value={employeeForm.specialties || ''}
-                      onChange={(e) => setEmployeeForm({ ...employeeForm, specialties: e.target.value })}
+                      onChange={(e) =>
+                        setEmployeeForm({ ...employeeForm, specialties: e.target.value })
+                      }
                     />
                   </label>
-                  <label className="text-xs font-semibold text-slate-300">
+                  <label className="text-sm font-semibold text-slate-300">
                     Giá dịch vụ / buổi tập cho hội viên (VND)
                     <input
                       type="number"
                       step="10000"
                       className={`${input} mt-1`}
                       value={employeeForm.price || 250000}
-                      onChange={(e) => setEmployeeForm({ ...employeeForm, price: Number(e.target.value) })}
+                      onChange={(e) =>
+                        setEmployeeForm({ ...employeeForm, price: Number(e.target.value) })
+                      }
                     />
                   </label>
-                  <label className="text-xs font-semibold text-slate-300">
+                  <label className="text-sm font-semibold text-slate-300">
                     Số năm kinh nghiệm
                     <input
                       type="number"
                       min="0"
                       className={`${input} mt-1`}
                       value={employeeForm.experienceYears || 2}
-                      onChange={(e) => setEmployeeForm({ ...employeeForm, experienceYears: Number(e.target.value) })}
+                      onChange={(e) =>
+                        setEmployeeForm({
+                          ...employeeForm,
+                          experienceYears: Number(e.target.value),
+                        })
+                      }
                     />
                   </label>
-                  <label className="text-xs font-semibold text-slate-300">
+                  <label className="text-sm font-semibold text-slate-300">
                     Lương cơ bản / tháng
                     <input
                       type="number"
                       step="100000"
                       className={`${input} mt-1`}
                       value={employeeForm.baseSalary}
-                      onChange={(e) => setEmployeeForm({ ...employeeForm, baseSalary: Number(e.target.value) })}
+                      onChange={(e) =>
+                        setEmployeeForm({ ...employeeForm, baseSalary: Number(e.target.value) })
+                      }
                     />
                   </label>
-                  <label className="text-xs font-semibold text-slate-300">
+                  <label className="text-sm font-semibold text-slate-300">
                     Đơn giá / buổi dạy thực tế
                     <input
                       type="number"
                       step="10000"
                       className={`${input} mt-1`}
                       value={employeeForm.showRate}
-                      onChange={(e) => setEmployeeForm({ ...employeeForm, showRate: Number(e.target.value) })}
+                      onChange={(e) =>
+                        setEmployeeForm({ ...employeeForm, showRate: Number(e.target.value) })
+                      }
                     />
                   </label>
                 </div>
@@ -1365,14 +1468,16 @@ export default function AdminDashboard() {
             ) : (
               <div className="mt-5 space-y-3 rounded-xl border border-sky-500/30 bg-sky-500/10 p-4">
                 <h4 className="font-bold text-sky-400">Cơ chế lương nhân viên vận hành</h4>
-                <label className="block text-xs font-semibold text-slate-300">
+                <label className="block text-sm font-semibold text-slate-300">
                   Đơn giá theo giờ
                   <input
                     type="number"
                     step="5000"
                     className={`${input} mt-1`}
                     value={employeeForm.hourlyRate}
-                    onChange={(e) => setEmployeeForm({ ...employeeForm, hourlyRate: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setEmployeeForm({ ...employeeForm, hourlyRate: Number(e.target.value) })
+                    }
                   />
                 </label>
               </div>
@@ -1399,7 +1504,9 @@ export default function AdminDashboard() {
                 <h3 className="text-xl font-bold text-white">
                   {accountForm.id ? 'Cập nhật tài khoản Staff' : 'Tạo tài khoản Staff'}
                 </h3>
-                <p className="mt-1 text-sm text-slate-400">Cấp quyền truy cập các phân hệ nghiệp vụ.</p>
+                <p className="mt-1 text-sm text-slate-400">
+                  Cấp quyền truy cập các phân hệ nghiệp vụ.
+                </p>
               </div>
               <button
                 type="button"

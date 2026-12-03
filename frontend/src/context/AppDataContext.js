@@ -1,7 +1,15 @@
 import { api } from '../services/http'
 import { createContext, useContext, useState, useEffect, createElement } from 'react'
 import { mockPTs } from '../data/mockPTs'
-import { addDays, toDateStr, slotEnd, toDateTime, isPast, fmtDate, defaultSlotStatus } from '../utils/datetime'
+import {
+  addDays,
+  toDateStr,
+  slotEnd,
+  toDateTime,
+  isPast,
+  fmtDate,
+  defaultSlotStatus,
+} from '../utils/datetime'
 import { CURRENT_MEMBER } from './identity'
 import { useMembership } from './MembershipContext'
 
@@ -22,7 +30,14 @@ const ok = (extra = {}) => ({ ok: true, ...extra })
 const fail = (code, message) => ({ ok: false, code, message })
 
 const DEFAULT_MEMBERS = [
-  { id: 'member-1', name: 'Nguyễn Văn A', email: 'member@test.com', phone: '0901234567', status: 'ACTIVE', joinedAt: '2026-01-01' },
+  {
+    id: 'member-1',
+    name: 'Nguyễn Văn A',
+    email: 'member@test.com',
+    phone: '0901234567',
+    status: 'ACTIVE',
+    joinedAt: '2026-01-01',
+  },
 ]
 const DEFAULT_THRESHOLDS = { silver: 5000000, gold: 15000000, platinum: 30000000 }
 
@@ -60,24 +75,75 @@ function buildSeed() {
         note: 'Tập trung siết cơ bụng và ngực',
         message: 'Nhớ mang khăn tập nhé!',
       }),
-      make(2, DEMO_MEMBER.id, DEMO_MEMBER.name, day(2), '14:00', 'PENDING', { note: 'Giãn cơ cổ vai gáy' }),
-      make(1, DEMO_MEMBER.id, DEMO_MEMBER.name, day(-7), '08:30', 'COMPLETED', { note: 'Cardio cường độ cao' }),
+      make(2, DEMO_MEMBER.id, DEMO_MEMBER.name, day(2), '14:00', 'PENDING', {
+        note: 'Giãn cơ cổ vai gáy',
+      }),
+      make(1, DEMO_MEMBER.id, DEMO_MEMBER.name, day(-7), '08:30', 'COMPLETED', {
+        note: 'Cardio cường độ cao',
+      }),
       make(1, 'member-2', 'Trần Thị B', day(1), '14:00', 'PENDING'),
       make(1, 'member-3', 'Lê Minh C', day(2), '10:00', 'PENDING', { note: 'Cardio giảm cân' }),
-      make(1, 'member-4', 'Phạm Quốc D', day(-1), '08:00', 'CONFIRMED', { note: 'Bài ngực và tay sau' }),
+      make(1, 'member-4', 'Phạm Quốc D', day(-1), '08:00', 'CONFIRMED', {
+        note: 'Bài ngực và tay sau',
+      }),
     ],
     scheduleOverrides: {}, // key: `${ptId}_${date}_${time}` -> 'OPEN' | 'BLOCKED'
     seq: n,
     staffAccounts: [
-      { id: 'staff_1', name: 'Nhân viên Vận hành', email: 'staff@fithub.vn', phone: '0901234567', status: 'ACTIVE', permissions: ['members', 'pts', 'plans', 'bookings', 'reports'] },
+      {
+        id: 'staff_1',
+        name: 'Nhân viên Vận hành',
+        email: 'staff@fithub.vn',
+        phone: '0901234567',
+        status: 'ACTIVE',
+        permissions: ['members', 'pts', 'plans', 'bookings', 'reports'],
+      },
     ],
     employees: [
-      { id: 'EMP-01', name: 'Nguyễn Văn Staff', email: 'staff@fithub.vn', phone: '0901234567', employeeType: 'STAFF', employmentType: 'FULL_TIME', position: 'Nhân viên vận hành', status: 'ACTIVE', hourlyRate: 40000, baseSalary: 9000000 },
-      { id: 'EMP-02', name: 'Nguyễn Chí Nguyên', email: 'pt.nguyen@test.com', phone: '0909876543', employeeType: 'PT', employmentType: 'TRAINER', position: 'Personal Trainer', status: 'ACTIVE', baseSalary: 5000000, showRate: 180000 },
+      {
+        id: 'EMP-01',
+        name: 'Nguyễn Văn Staff',
+        email: 'staff@fithub.vn',
+        phone: '0901234567',
+        employeeType: 'STAFF',
+        employmentType: 'FULL_TIME',
+        position: 'Nhân viên vận hành',
+        status: 'ACTIVE',
+        hourlyRate: 40000,
+        baseSalary: 9000000,
+      },
+      {
+        id: 'EMP-02',
+        name: 'Nguyễn Chí Nguyên',
+        email: 'pt.nguyen@test.com',
+        phone: '0909876543',
+        employeeType: 'PT',
+        employmentType: 'TRAINER',
+        position: 'Personal Trainer',
+        status: 'ACTIVE',
+        baseSalary: 5000000,
+        showRate: 180000,
+      },
     ],
     plans: [
-      { id: 'plan-1', name: 'Gói Tiêu Chuẩn (Pro)', price: 1500000, durationDays: 30, ptSessions: 10, description: 'Gói tập luyện cơ bản kèm 10 buổi PT', status: 'ACTIVE' },
-      { id: 'plan-2', name: 'Gói Nâng Cao (VIP)', price: 3000000, durationDays: 90, ptSessions: 30, description: 'Gói toàn diện kèm 30 buổi PT', status: 'ACTIVE' },
+      {
+        id: 'plan-1',
+        name: 'Gói Tiêu Chuẩn (Pro)',
+        price: 1500000,
+        durationDays: 30,
+        ptSessions: 10,
+        description: 'Gói tập luyện cơ bản kèm 10 buổi PT',
+        status: 'ACTIVE',
+      },
+      {
+        id: 'plan-2',
+        name: 'Gói Nâng Cao (VIP)',
+        price: 3000000,
+        durationDays: 90,
+        ptSessions: 30,
+        description: 'Gói toàn diện kèm 30 buổi PT',
+        status: 'ACTIVE',
+      },
     ],
     members: DEFAULT_MEMBERS,
     ptOverrides: {}, // ptId -> { status, specialties, bio, staffNote }
@@ -94,7 +160,9 @@ function load() {
       const saved = JSON.parse(raw)
       const seed = buildSeed()
       const merged = { ...seed, ...saved }
-      delete merged.membership; delete merged.purchases; delete merged.memberMemberships // dữ liệu cũ, nay lấy từ API
+      delete merged.membership
+      delete merged.purchases
+      delete merged.memberMemberships // dữ liệu cũ, nay lấy từ API
       for (const key of ['employees', 'staffAccounts', 'plans', 'members']) {
         if (!Array.isArray(saved[key]) || saved[key].length === 0) merged[key] = seed[key]
       }
@@ -112,49 +180,68 @@ export function AppDataProvider({ children }) {
   const [data, setData] = useState(load)
   // SYNC_API_REAL_DATA: Tự động nạp dữ liệu thật từ Backend API cho Staff & Admin Dashboard
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    const role = localStorage.getItem('role');
-    if (!token) return;
+    const token = localStorage.getItem('token')
+    const role = localStorage.getItem('role')
+    if (!token) return
 
     if (role === 'ADMIN' || role === 'STAFF') {
-      api.adminPlans?.().then((realPlans) => {
-        if (realPlans && realPlans.length > 0) {
-          setData((curr) => ({ ...curr, plans: realPlans }));
-        }
-      }).catch(() => {});
+      api
+        .adminPlans?.()
+        .then((realPlans) => {
+          if (realPlans && realPlans.length > 0) {
+            setData((curr) => ({ ...curr, plans: realPlans }))
+          }
+        })
+        .catch(() => {})
 
-      api.staffPts?.().then((realPts) => {
-        if (realPts && realPts.length > 0) {
-          setData((curr) => ({ ...curr, pts: realPts }));
-        }
-      }).catch(() => {});
+      api
+        .staffPts?.()
+        .then((realPts) => {
+          if (realPts && realPts.length > 0) {
+            setData((curr) => ({ ...curr, pts: realPts }))
+          }
+        })
+        .catch(() => {})
 
-      api.staffMembers?.().then((realMembers) => {
-        if (realMembers && realMembers.length > 0) {
-          setData((curr) => ({ ...curr, members: realMembers }));
-        }
-      }).catch(() => {});
+      api
+        .staffMembers?.()
+        .then((realMembers) => {
+          if (realMembers && realMembers.length > 0) {
+            setData((curr) => ({ ...curr, members: realMembers }))
+          }
+        })
+        .catch(() => {})
     }
 
     if (role === 'ADMIN') {
-      api.adminEmployees?.().then((realEmps) => {
-        if (realEmps && realEmps.length > 0) {
-          setData((curr) => ({ ...curr, employees: realEmps }));
-        }
-      }).catch(() => {});
+      api
+        .adminEmployees?.()
+        .then((realEmps) => {
+          if (realEmps && realEmps.length > 0) {
+            setData((curr) => ({ ...curr, employees: realEmps }))
+          }
+        })
+        .catch(() => {})
 
-      const d = new Date();
-      const monthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      api.adminPayroll?.(monthStr).then((records) => {
-        if (records && records.length > 0) {
-          const map = {};
-          records.forEach((r) => { map[`${r.accountId}_${r.month}`] = r; });
-          setData((curr) => ({ ...curr, payrollRecords: { ...(curr.payrollRecords || {}), ...map } }));
-        }
-      }).catch(() => {});
+      const d = new Date()
+      const monthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+      api
+        .adminPayroll?.(monthStr)
+        .then((records) => {
+          if (records && records.length > 0) {
+            const map = {}
+            records.forEach((r) => {
+              map[`${r.accountId}_${r.month}`] = r
+            })
+            setData((curr) => ({
+              ...curr,
+              payrollRecords: { ...(curr.payrollRecords || {}), ...map },
+            }))
+          }
+        })
+        .catch(() => {})
     }
-  }, []);
-
+  }, [])
 
   // Lưu mỗi khi dữ liệu đổi
   useEffect(() => {
@@ -185,7 +272,10 @@ export function AppDataProvider({ children }) {
   // Gói và ngày hiệu lực do server quyết định; lượt PT trừ cục bộ của luồng đặt lịch demo cộng thêm vào
   const membership = {
     ...apiMembership,
-    remainingSessions: Math.max(0, Math.min(apiMembership.totalSessions, apiMembership.remainingSessions + sessionDelta)),
+    remainingSessions: Math.max(
+      0,
+      Math.min(apiMembership.totalSessions, apiMembership.remainingSessions + sessionDelta),
+    ),
   }
   const profileAvatars = data.profileAvatars || {}
   const members = data.members || DEFAULT_MEMBERS
@@ -199,7 +289,9 @@ export function AppDataProvider({ children }) {
 
   // ===== Truy vấn =====
   const findActiveBooking = (ptId, date, time) =>
-    bookings.find((b) => ACTIVE.includes(b.status) && b.ptId === ptId && b.date === date && b.start === time)
+    bookings.find(
+      (b) => ACTIVE.includes(b.status) && b.ptId === ptId && b.date === date && b.start === time,
+    )
 
   // 'BOOKED' | 'OPEN' | 'BLOCKED'
   const getSlotStatus = (ptId, date, time) => {
@@ -209,7 +301,11 @@ export function AppDataProvider({ children }) {
 
   const memberHasBookingAt = (date, time) =>
     bookings.some(
-      (b) => ACTIVE.includes(b.status) && b.memberId === CURRENT_MEMBER.id && b.date === date && b.start === time
+      (b) =>
+        ACTIVE.includes(b.status) &&
+        b.memberId === CURRENT_MEMBER.id &&
+        b.date === date &&
+        b.start === time,
     )
 
   const getCancelInfo = (b) => {
@@ -221,14 +317,17 @@ export function AppDataProvider({ children }) {
 
   // ===== Thay đổi dữ liệu =====
   // Booking và số lượt PT được cập nhật trong CÙNG MỘT lần setData (tinh thần NFR-10)
-  const addDelta = (deltas, memberId, n) => (n ? { ...deltas, [memberId]: Math.min(0, (deltas[memberId] || 0) + n) } : deltas)
+  const addDelta = (deltas, memberId, n) =>
+    n ? { ...deltas, [memberId]: Math.min(0, (deltas[memberId] || 0) + n) } : deltas
   const patchBooking = (id, patch, delta = 0) =>
     setData((curr) => {
       const owner = curr.bookings.find((b) => b.id === id)?.memberId
       return {
         ...curr,
         bookings: curr.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)),
-        sessionDeltas: owner ? addDelta(curr.sessionDeltas || {}, owner, delta) : curr.sessionDeltas,
+        sessionDeltas: owner
+          ? addDelta(curr.sessionDeltas || {}, owner, delta)
+          : curr.sessionDeltas,
       }
     })
 
@@ -240,9 +339,13 @@ export function AppDataProvider({ children }) {
       return fail('NOT_ACTIVE_MEMBERSHIP', 'Gói tập của bạn không còn hiệu lực vào ngày này.') // BR-12
     if (membership.remainingSessions <= 0)
       return fail('NO_SESSION_LEFT', 'Bạn đã hết lượt PT trong gói. Vui lòng mua thêm gói.') // UC-12 AF-3
-    if (isPast(date, start)) return fail('SLOT_UNAVAILABLE', 'Khung giờ này đã qua. Vui lòng chọn giờ khác.')
+    if (isPast(date, start))
+      return fail('SLOT_UNAVAILABLE', 'Khung giờ này đã qua. Vui lòng chọn giờ khác.')
     if (getSlotStatus(ptId, date, start) !== 'OPEN')
-      return fail('SLOT_TAKEN', 'Khung giờ vừa được người khác đặt hoặc không còn khả dụng. Vui lòng chọn khung giờ khác.') // UC-12 AF-1, BR-04, BR-05
+      return fail(
+        'SLOT_TAKEN',
+        'Khung giờ vừa được người khác đặt hoặc không còn khả dụng. Vui lòng chọn khung giờ khác.',
+      ) // UC-12 AF-1, BR-04, BR-05
     if (memberHasBookingAt(date, start))
       return fail('TIME_CONFLICT', 'Bạn đã có một lịch tập khác vào khung giờ này.') // BR-13
 
@@ -280,7 +383,7 @@ export function AppDataProvider({ children }) {
         'TOO_LATE',
         info.started
           ? 'Buổi tập đã bắt đầu, vui lòng liên hệ Staff.'
-          : `Chỉ được tự hủy trước giờ tập tối thiểu ${CANCEL_LIMIT_HOURS} tiếng. Vui lòng liên hệ Staff.`
+          : `Chỉ được tự hủy trước giờ tập tối thiểu ${CANCEL_LIMIT_HOURS} tiếng. Vui lòng liên hệ Staff.`,
       )
     patchBooking(id, { status: 'CANCELLED', refunded: info.refund }, info.refund ? 1 : 0)
     return ok({ refunded: info.refund })
@@ -290,7 +393,8 @@ export function AppDataProvider({ children }) {
   const confirmBooking = (id, message) => {
     const b = bookings.find((x) => x.id === id && x.ptId === CURRENT_PT_ID) // BR-07
     if (!b) return fail('NOT_FOUND', 'Không tìm thấy booking.')
-    if (b.status !== 'PENDING') return fail('INVALID_STATE', 'Booking này không còn ở trạng thái chờ xác nhận.')
+    if (b.status !== 'PENDING')
+      return fail('INVALID_STATE', 'Booking này không còn ở trạng thái chờ xác nhận.')
     patchBooking(id, { status: 'CONFIRMED', message: message || '' })
     return ok()
   }
@@ -299,7 +403,8 @@ export function AppDataProvider({ children }) {
   const rejectBooking = (id, reason) => {
     const b = bookings.find((x) => x.id === id && x.ptId === CURRENT_PT_ID)
     if (!b) return fail('NOT_FOUND', 'Không tìm thấy booking.')
-    if (b.status !== 'PENDING') return fail('INVALID_STATE', 'Booking này không còn ở trạng thái chờ xác nhận.')
+    if (b.status !== 'PENDING')
+      return fail('INVALID_STATE', 'Booking này không còn ở trạng thái chờ xác nhận.')
     if (!reason) return fail('REASON_REQUIRED', 'Vui lòng chọn lý do từ chối.')
     patchBooking(id, { status: 'REJECTED', rejectReason: reason, refunded: true }, 1)
     return ok()
@@ -309,7 +414,8 @@ export function AppDataProvider({ children }) {
   const completeBooking = (id) => {
     const b = bookings.find((x) => x.id === id && x.ptId === CURRENT_PT_ID)
     if (!b) return fail('NOT_FOUND', 'Không tìm thấy booking.')
-    if (b.status !== 'CONFIRMED') return fail('INVALID_STATE', 'Chỉ booking đã xác nhận mới hoàn thành được.')
+    if (b.status !== 'CONFIRMED')
+      return fail('INVALID_STATE', 'Chỉ booking đã xác nhận mới hoàn thành được.')
     if (toDateTime(b.date, b.end) > new Date()) return fail('NOT_ENDED', 'Buổi tập chưa kết thúc.')
     patchBooking(id, { status: 'COMPLETED' })
     return ok()
@@ -320,10 +426,11 @@ export function AppDataProvider({ children }) {
     const next = { ...scheduleOverrides }
     for (const [key, status] of Object.entries(changes)) {
       const [date, time] = key.split('_')
-      if (findActiveBooking(CURRENT_PT_ID, date, time)) // UC-15 AF-1
+      if (findActiveBooking(CURRENT_PT_ID, date, time))
+        // UC-15 AF-1
         return fail(
           'SLOT_BOOKED',
-          `Khung giờ ${time} ngày ${fmtDate(date)} đã có Member đặt lịch. Bạn cần liên hệ Admin/Staff để hỗ trợ hủy/đổi lịch trước khi đóng slot.`
+          `Khung giờ ${time} ngày ${fmtDate(date)} đã có Member đặt lịch. Bạn cần liên hệ Admin/Staff để hỗ trợ hủy/đổi lịch trước khi đóng slot.`,
         )
       next[`${CURRENT_PT_ID}_${key}`] = status
     }
@@ -348,9 +455,16 @@ export function AppDataProvider({ children }) {
         : [
             ...(curr.employees || []),
             {
-              id: `EMP-${Date.now()}`, name: newAcc.name, email: newAcc.email, phone: newAcc.phone || '',
-              employeeType: 'STAFF', employmentType: 'FULL_TIME', position: 'Nhân viên vận hành',
-              status: 'ACTIVE', hourlyRate: 40000, baseSalary: 9000000,
+              id: `EMP-${Date.now()}`,
+              name: newAcc.name,
+              email: newAcc.email,
+              phone: newAcc.phone || '',
+              employeeType: 'STAFF',
+              employmentType: 'FULL_TIME',
+              position: 'Nhân viên vận hành',
+              status: 'ACTIVE',
+              hourlyRate: 40000,
+              baseSalary: 9000000,
             },
           ],
     }))
@@ -421,7 +535,10 @@ export function AppDataProvider({ children }) {
   const updatePT = (id, patch) => {
     setData((curr) => ({
       ...curr,
-      ptOverrides: { ...(curr.ptOverrides || {}), [id]: { ...(curr.ptOverrides?.[id] || {}), ...patch } },
+      ptOverrides: {
+        ...(curr.ptOverrides || {}),
+        [id]: { ...(curr.ptOverrides?.[id] || {}), ...patch },
+      },
     }))
     return ok()
   }
@@ -432,13 +549,19 @@ export function AppDataProvider({ children }) {
   const staffUpdateBooking = (id, patch) => {
     const b = bookings.find((x) => x.id === id)
     if (!b) return fail('NOT_FOUND', 'Không tìm thấy booking.')
-    const refund = patch.status === 'CANCELLED' && ACTIVE.includes(b.status) && b.memberId === CURRENT_MEMBER.id
+    const refund =
+      patch.status === 'CANCELLED' && ACTIVE.includes(b.status) && b.memberId === CURRENT_MEMBER.id
     patchBooking(id, { ...patch, ...(refund ? { refunded: true } : {}) }, refund ? 1 : 0)
     return ok()
   }
 
   const addMember = (m) => {
-    const newM = { id: `member-${Date.now()}`, joinedAt: toDateStr(new Date()), status: 'ACTIVE', ...m }
+    const newM = {
+      id: `member-${Date.now()}`,
+      joinedAt: toDateStr(new Date()),
+      status: 'ACTIVE',
+      ...m,
+    }
     setData((curr) => ({ ...curr, members: [...(curr.members || DEFAULT_MEMBERS), newM] }))
     return ok()
   }
@@ -463,18 +586,38 @@ export function AppDataProvider({ children }) {
   }
 
   const updateLoyaltyThresholds = (t) => {
-    const clean = { silver: Number(t.silver) || 0, gold: Number(t.gold) || 0, platinum: Number(t.platinum) || 0 }
+    const clean = {
+      silver: Number(t.silver) || 0,
+      gold: Number(t.gold) || 0,
+      platinum: Number(t.platinum) || 0,
+    }
     setData((curr) => ({ ...curr, loyaltyThresholds: clean }))
     return ok()
   }
 
   // Member đăng ký / gia hạn Membership (UC-05): gọi API, server tính ngày hiệu lực, số buổi và hóa đơn.
   // mode: 'extend' | 'replace'. Trả về { ok, ... } hoặc { ok:false, message, fieldErrors } như các hàm khác.
-  const METHOD_CODE = { 'Tiền mặt tại quầy': 'CASH', 'Chuyển khoản ngân hàng': 'TRANSFER', 'Thẻ / Ví điện tử (giả lập)': 'SIMULATED' }
-  const registerMembership = async (planId, method, { mode = 'replace', simulateFailure = false } = {}) => {
+  const METHOD_CODE = {
+    'Tiền mặt tại quầy': 'CASH',
+    'Chuyển khoản ngân hàng': 'TRANSFER',
+    'Thẻ / Ví điện tử (giả lập)': 'SIMULATED',
+  }
+  const registerMembership = async (
+    planId,
+    method,
+    { mode = 'replace', simulateFailure = false } = {},
+  ) => {
     try {
-      const res = await apiRegister(planId, mode.toUpperCase(), METHOD_CODE[method] || method, simulateFailure)
-      setData((curr) => ({ ...curr, sessionDeltas: { ...(curr.sessionDeltas || {}), [CURRENT_MEMBER.id]: 0 } }))
+      const res = await apiRegister(
+        planId,
+        mode.toUpperCase(),
+        METHOD_CODE[method] || method,
+        simulateFailure,
+      )
+      setData((curr) => ({
+        ...curr,
+        sessionDeltas: { ...(curr.sessionDeltas || {}), [CURRENT_MEMBER.id]: 0 },
+      }))
       return ok(res)
     } catch (e) {
       return fail(e.status || 'ERROR', e.message)

@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import com.fitness.fitness_backend.dto.response.PlanDto;
+import com.fitness.fitness_backend.dto.response.PageResponse;
 
 @Repository
 public class PlanJdbcRepository {
@@ -44,6 +45,20 @@ public class PlanJdbcRepository {
 				+ " ORDER BY " + orderBy;
 		return jdbc.query(sql, new MapSqlParameterSource().addValue("duration", durationDays)
 				.addValue("minPrice", minPrice).addValue("maxPrice", maxPrice), PlanJdbcRepository::map);
+	}
+
+	public PageResponse<PlanDto> findActivePage(Integer durationDays, BigDecimal minPrice, BigDecimal maxPrice,
+			String orderBy, int page, int size) {
+		String where = " WHERE is_active = TRUE"
+				+ " AND (CAST(:duration AS INTEGER) IS NULL OR duration_days = CAST(:duration AS INTEGER))"
+				+ " AND (CAST(:minPrice AS NUMERIC) IS NULL OR price >= CAST(:minPrice AS NUMERIC))"
+				+ " AND (CAST(:maxPrice AS NUMERIC) IS NULL OR price <= CAST(:maxPrice AS NUMERIC))";
+		MapSqlParameterSource params = new MapSqlParameterSource().addValue("duration", durationDays)
+				.addValue("minPrice", minPrice).addValue("maxPrice", maxPrice);
+		long total = jdbc.queryForObject("SELECT count(*) FROM membership_plan" + where, params, Long.class);
+		List<PlanDto> items = jdbc.query(SELECT + where + " ORDER BY " + orderBy + " LIMIT :limit OFFSET :offset",
+				params.addValue("limit", size).addValue("offset", (long) page * size), PlanJdbcRepository::map);
+		return PageResponse.of(items, total, page, size);
 	}
 
 	public Optional<PlanDto> findActiveById(long id) {

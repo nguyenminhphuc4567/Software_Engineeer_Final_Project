@@ -8,7 +8,14 @@ import '../styles/avatar.css'
 
 const ROLE_LABEL = { MEMBER: 'Hội viên', PT: 'Huấn luyện viên', STAFF: 'Quản trị viên' }
 
-export default function ProfileAvatar({ role, name, fallbackSrc, size = 40, className = '', editable = true }) {
+export default function ProfileAvatar({
+  role,
+  name,
+  fallbackSrc,
+  size = 40,
+  className = '',
+  editable = true,
+}) {
   const { profileAvatars, setProfileAvatar } = useAppData()
 
   const [serverAvatar, setServerAvatar] = useState(fallbackSrc || '')
@@ -149,7 +156,13 @@ export default function ProfileAvatar({ role, name, fallbackSrc, size = 40, clas
               aria-label={`Ảnh đại diện của ${displayName}`}
               onClick={(e) => e.stopPropagation()}
             >
-              <button ref={closeRef} type="button" className="pav-close" onClick={close} aria-label="Đóng">
+              <button
+                ref={closeRef}
+                type="button"
+                className="pav-close"
+                onClick={close}
+                aria-label="Đóng"
+              >
                 ✕
               </button>
 
@@ -181,7 +194,12 @@ export default function ProfileAvatar({ role, name, fallbackSrc, size = 40, clas
                     {busy ? 'Đang xử lý...' : hasCustomAvatar ? 'Đổi ảnh đại diện' : 'Tải ảnh lên'}
                   </button>
                   {hasCustomAvatar && (
-                    <button type="button" className="pav-action pav-action--danger" onClick={handleRemove} disabled={busy}>
+                    <button
+                      type="button"
+                      className="pav-action pav-action--danger"
+                      onClick={handleRemove}
+                      disabled={busy}
+                    >
                       Xóa ảnh
                     </button>
                   )}
@@ -189,7 +207,10 @@ export default function ProfileAvatar({ role, name, fallbackSrc, size = 40, clas
               )}
 
               {message && (
-                <p className={`pav-msg pav-msg--${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>
+                <p
+                  className={`pav-msg pav-msg--${message.type}`}
+                  role={message.type === 'error' ? 'alert' : 'status'}
+                >
                   {message.type === 'error' ? '⚠️' : '✓'} {message.text}
                 </p>
               )}
@@ -204,7 +225,7 @@ export default function ProfileAvatar({ role, name, fallbackSrc, size = 40, clas
               />
             </div>
           </div>,
-          document.body
+          document.body,
         )}
     </div>
   )
