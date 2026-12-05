@@ -19,6 +19,7 @@ import com.fitness.fitness_backend.dto.request.RegisterMembershipRequest;
 import com.fitness.fitness_backend.dto.response.RegisterMembershipResponse;
 import com.fitness.fitness_backend.dto.response.StaffPaymentDto;
 import com.fitness.fitness_backend.exception.ApiException;
+import com.fitness.fitness_backend.repository.jdbc.AccountJdbcRepository;
 
 @SpringBootTest
 @ActiveProfiles({ "dev", "test" })
@@ -31,19 +32,30 @@ class PaymentConcurrencyTest {
 	@Autowired
 	private StaffPaymentService staffPaymentService;
 
+	@Autowired
+	private AccountJdbcRepository accounts;
+
+	private long testMemberId() {
+		return accounts.findByEmail("member1@fithub.vn")
+				.orElseThrow(() -> new IllegalStateException("Thiếu tài khoản mẫu member1@fithub.vn"))
+				.id();
+	}
+
 	@Test
 	@DisplayName("UC-05 AF-3: Giả lập thanh toán thất bại trả về lỗi và ghi nhận ngoại lệ")
 	void testSimulateFailureAF3() {
+		long memberId = testMemberId();
 		RegisterMembershipRequest req = new RegisterMembershipRequest(1L, "SIMULATED", "REPLACE", true);
-		ApiException ex = assertThrows(ApiException.class, () -> membershipService.register(1L, req));
+		ApiException ex = assertThrows(ApiException.class, () -> membershipService.register(memberId, req));
 		assertTrue(ex.getMessage().contains("UC-05 AF-3") || ex.getMessage().contains("từ chối"));
 	}
 
 	@Test
 	@DisplayName("CASH tạo hóa đơn PENDING và gói PENDING, chỉ kích hoạt khi Staff confirm")
 	void testCashPendingAndStaffConfirm() {
+		long memberId = testMemberId();
 		RegisterMembershipRequest req = new RegisterMembershipRequest(1L, "CASH", "REPLACE", false);
-		RegisterMembershipResponse res = membershipService.register(1L, req);
+		RegisterMembershipResponse res = membershipService.register(memberId, req);
 
 		assertNotNull(res.purchase());
 		assertEquals("PENDING", res.purchase().status());
@@ -56,8 +68,9 @@ class PaymentConcurrencyTest {
 	@Test
 	@DisplayName("Chống xác nhận đúp: xác nhận lần 2 trên cùng một hóa đơn bị ném CONFLICT 409")
 	void testDoubleConfirmThrowsConflict() {
+		long memberId = testMemberId();
 		RegisterMembershipRequest req = new RegisterMembershipRequest(1L, "CASH", "REPLACE", false);
-		RegisterMembershipResponse res = membershipService.register(1L, req);
+		RegisterMembershipResponse res = membershipService.register(memberId, req);
 
 		staffPaymentService.confirmPayment(res.purchase().id());
 
@@ -69,8 +82,9 @@ class PaymentConcurrencyTest {
 	@Test
 	@DisplayName("Chống hoàn tiền hai lần: hoàn tiền lần 2 bị ném CONFLICT 409")
 	void testDoubleRefundThrowsConflict() {
+		long memberId = testMemberId();
 		RegisterMembershipRequest req = new RegisterMembershipRequest(1L, "SIMULATED", "REPLACE", false);
-		RegisterMembershipResponse res = membershipService.register(1L, req);
+		RegisterMembershipResponse res = membershipService.register(memberId, req);
 
 		assertEquals("PAID", res.purchase().status());
 
@@ -82,3 +96,4 @@ class PaymentConcurrencyTest {
 		assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
 	}
 }
+
